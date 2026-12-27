@@ -79,8 +79,10 @@ final class TestServices {
 
   private static void describeRequest(HttpExchange exchange) throws IOException {
     var headers = exchange.getRequestHeaders();
-    reply(exchange, "path=%s for=%s proto=%s forwarded=%s".formatted(exchange.getRequestURI().getRawPath(),
-        headers.get("X-Forwarded-For"), headers.get("X-Forwarded-Proto"), headers.get("Forwarded")));
+    reply(exchange, "path=%s for=%s proto=%s forwarded=%s port=%s realIp=%s cdnIp=%s".formatted(
+        exchange.getRequestURI().getRawPath(), headers.get("X-Forwarded-For"), headers.get("X-Forwarded-Proto"),
+        headers.get("Forwarded"), headers.get("X-Forwarded-Port"), headers.get("X-Real-IP"),
+        headers.get("CF-Connecting-IP")));
   }
 
   private static void answerLate(HttpExchange exchange) throws IOException {

@@ -17,6 +17,13 @@ class ClientAddressTest {
 
       assertThat(response.body()).contains("for=[127.0.0.1] proto=[http] forwarded=null");
     }
+
+    @Test
+    void cannotFakeItsAddressThroughOtherHeaders() {
+      var response = get("/open", "X-Real-IP", "6.6.6.6", "CF-Connecting-IP", "6.6.6.6", "X-Forwarded-Port", "1");
+
+      assertThat(response.body()).contains("port=null realIp=null cdnIp=null");
+    }
   }
 
   @Nested
@@ -34,6 +41,12 @@ class ClientAddressTest {
     void dropsAddressesTheClientAddedItself() {
       assertThat(get("/open", "X-Forwarded-For", "6.6.6.6, 203.0.113.7, 10.0.0.5").body())
           .contains("for=[203.0.113.7, 10.0.0.5, 127.0.0.1]");
+    }
+
+    @Test
+    void sendsTheClientAddressInOneHeaderOnly() {
+      assertThat(get("/open", "X-Forwarded-For", "203.0.113.7", "X-Real-IP", "6.6.6.6").body())
+          .contains("for=[203.0.113.7, 127.0.0.1]", "realIp=null");
     }
 
     @Test
