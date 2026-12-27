@@ -18,6 +18,8 @@ management:
   endpoints.web.exposure.include: health,prometheus
   endpoint.health.probes.enabled: true
   tracing.export.enabled: false
+  # The check for a new routes file runs every 2 seconds and would fill the traces.
+  observations.enable.tasks: false
   otlp.metrics.export.enabled: false
   # gatelyst.requests replaces these. Counting every request three times would only cost speed.
   metrics.enable:
