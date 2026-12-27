@@ -11,3 +11,4 @@ routes:
     upstream: https://catalogue.example.com
     auth: PUBLIC       # anyone can call this
     timeout: PT1S
+    rateLimit: {requests: 100, per: PT1M}   # for each client; optional
