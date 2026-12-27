@@ -5,14 +5,14 @@ routing, JWT authentication, rate limiting, circuit breaking, timeouts and acces
 is a gateway that also checks its own setup and tells you what is unsafe, with optional AI review using your own API
 key.
 
-**Early development.** Everything under "What works" works today. The configuration checks and the AI review are not
-built yet.
+**Early development.** Everything under "What works" works today. The AI review is not built yet.
 
 ## What works
 
 - Routes requests to your services from one YAML file
 - Checks JWTs against your login provider's public keys, and drops withdrawn keys within about five minutes
 - Refuses a route that does not say who may call it, or how long to wait
+- Checks your routes for ten unsafe settings, on your machine or in a build
 - Applies route changes without a restart, and keeps the old routes if the new file is wrong
 - Limits how often each user or address may call a route, also across several copies of the gateway with Redis
 - Stops calling a service that is down, and tries it again after a pause
@@ -60,6 +60,38 @@ readiness check: it answers 200 only after the gateway has warmed up.
 
 Java is slow until it has compiled the busiest code. With 2 CPUs under full load, that takes about a minute. On
 machines that small, set `gatelyst.warm-up` to `20s` or more.
+
+## Check your routes
+
+This command finds unsafe settings and says how to fix them. It needs no network and sends nothing anywhere:
+
+```sh
+java -jar cli/target/gatelyst-cli.jar check gatelyst.yml
+```
+
+```
+HIGH   GL001  route "admin-api"
+  /api/admin/** looks like an admin path, but anyone can open it
+  Fix: auth: JWT
+```
+
+| Rule | Urgency | Finds |
+|---|---|---|
+| GL001 | high | An admin path that anyone can open |
+| GL002 | high | A public route that matches every path |
+| GL003 | high or medium | A route that is never used, because an earlier one takes its requests |
+| GL004 | high or medium | A service outside your private network that is called without encryption |
+| GL005 | high | An upstream that hands out the passwords of your cloud server |
+| GL006 | high | A login path without a rate limit |
+| GL007 | medium | Any other public route without a rate limit |
+| GL008 | low | A timeout above 30 seconds |
+| GL009 | low | A rate limit above 100 requests a second for one client |
+| GL010 | low | An upstream on the same machine, which in a container is the gateway itself |
+
+The exit code is 0 when all is well, 1 when something of high urgency was found, and 2 when the file could not be
+checked, so it works in build scripts. Choose another level with `--fail-on=medium`, `low` or `never`.
+
+The rules only know the routes file. They cannot tell whether a path that sounds harmless shows private data.
 
 ## Rate limits
 
@@ -125,8 +157,9 @@ half-written one.
 
 ## Project layout
 
-- `core`: the configuration format and its checks, with no web framework
+- `core`: the configuration format and the review rules, with no web framework
 - `gateway`: the gateway itself, built on Spring Cloud Gateway
+- `cli`: the `check` command
 
 ## Contributing
 

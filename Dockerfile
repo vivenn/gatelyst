@@ -4,6 +4,7 @@ WORKDIR /src
 COPY pom.xml ./
 COPY core core
 COPY gateway gateway
+COPY cli cli
 RUN mvn -q -B package -DskipTests \
  && java -Djarmode=tools -jar gateway/target/gatelyst.jar extract --destination /app
 

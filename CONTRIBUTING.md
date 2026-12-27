@@ -35,11 +35,25 @@ access or accounts, apart from Maven downloading libraries the first time.
 
 | Folder | What belongs there |
 |---|---|
-| `core` | The configuration format and its checks. No Spring here |
+| `core/.../config` | The configuration format. No Spring in `core` |
+| `core/.../review` | The rules that find unsafe routes |
+| `cli` | The `check` command |
 | `gateway/.../config` | Settings, and loading the routes file |
 | `gateway/.../routing` | Turning the configuration into live routes |
 | `gateway/.../security` | Login checks and client addresses |
-| `gateway/.../web` | Errors, access log and blocked paths |
+| `gateway/.../traffic` | Rate limits, circuit breaker and warm-up |
+| `gateway/.../observability` | Tracing |
+| `gateway/.../web` | Errors, access log, metrics and blocked paths |
+
+## Add a review rule
+
+1. Write a small class in `core/.../review/rules`. `LongTimeoutRule` is a good one to copy.
+2. Give it the next free `GL` number and add it to `StandardRules`.
+3. Add lines to `StandardRulesTest`: some routes it must report, and similar ones it must leave alone.
+4. Add it to the table in the README.
+
+A rule must not use the network, and it should stay silent when it is not sure. People stop reading reports that
+are often wrong.
 
 ## Rules for code
 
