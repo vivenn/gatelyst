@@ -44,6 +44,14 @@ class RateLimitTest extends GatewayTestSupport {
   }
 
   @Test
+  void countsOneIpv6NetworkAsOneClient() {
+    assertThat(callFrom("2001:db8:1:2::1")).isEqualTo(200);
+    assertThat(callFrom("2001:db8:1:2::2")).isEqualTo(200);
+    assertThat(callFrom("2001:db8:1:2:aaaa::3")).isEqualTo(429);
+    assertThat(callFrom("2001:db8:1:3::1")).isEqualTo(200);
+  }
+
+  @Test
   void isExactWhenRequestsArriveTogether() throws Exception {
     Callable<Integer> call = () -> callAs("burst");
     try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {

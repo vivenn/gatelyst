@@ -50,7 +50,7 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
   /** The limit is part of the key, so a changed limit starts fresh instead of using old counts. */
   private String bucketKey(Route route, RateLimit limit, ServerWebExchange exchange) {
     String user = exchange.getAttribute(RouteAuthFilter.USER_ATTRIBUTE);
-    String client = user != null ? "user:" + user : "address:" + addresses.clientAddress(exchange.getRequest());
+    String client = user != null ? "user:" + user : "address:" + addresses.clientNetwork(exchange.getRequest());
     return "gatelyst:%s:%d/%s:%s".formatted(route.getId(), limit.requests(), limit.per(), client);
   }
 

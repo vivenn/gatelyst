@@ -4,6 +4,7 @@ import dev.gatelyst.gateway.config.GatelystProperties;
 import io.netty.handler.ipfilter.IpFilterRuleType;
 import io.netty.handler.ipfilter.IpSubnetFilterRule;
 import io.netty.util.NetUtil;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Component;
 public class ClientAddressResolver {
 
   static final String FORWARDED_FOR = "X-Forwarded-For";
+  private static final int IPV6_BYTES = 16;
+  private static final int IPV6_NETWORK_BYTES = 8;
 
   private final List<IpSubnetFilterRule> trustedProxies;
 
@@ -26,6 +29,19 @@ public class ClientAddressResolver {
 
   public String clientAddress(ServerHttpRequest request) {
     return addressChain(request).getFirst();
+  }
+
+  /**
+   * The address to count a client by. One IPv6 customer usually gets a whole /64 network, and could otherwise
+   * use a new address for every request.
+   */
+  public String clientNetwork(ServerHttpRequest request) {
+    String address = clientAddress(request);
+    if (NetUtil.createInetAddressFromIpAddressString(address) instanceof Inet6Address ipv6) {
+      byte[] network = Arrays.copyOf(Arrays.copyOf(ipv6.getAddress(), IPV6_NETWORK_BYTES), IPV6_BYTES);
+      return NetUtil.bytesToIpAddress(network) + "/64";
+    }
+    return address;
   }
 
   /**
