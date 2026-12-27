@@ -16,7 +16,7 @@ class ErrorsAndAccessLogTest extends GatewayTestSupport {
   @ParameterizedTest
   @CsvSource({
       "/open/ok, 200, open", "/private/x, 401, private", "/nowhere, 404, none",
-      "/down, 502, down", "/slow, 504, slow"})
+      "/down, 502, down", "/slow, 504, slow", "/open/%2e%2e/x, 400, none"})
   void logsEveryRequestWithItsTrace(String path, int status, String route, CapturedOutput output) {
     assertThat(get(path).statusCode()).isEqualTo(status);
 
