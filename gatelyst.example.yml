@@ -1,0 +1,13 @@
+# Copy to gatelyst.yml and change the routes. Edits are picked up without a restart.
+routes:
+  - id: orders
+    path: /orders/**
+    upstream: https://orders.example.com
+    auth: JWT          # a valid login token is required
+    timeout: PT2S      # 2 seconds
+
+  - id: catalogue
+    path: /catalogue/**
+    upstream: https://catalogue.example.com
+    auth: PUBLIC       # anyone can call this
+    timeout: PT1S
