@@ -41,7 +41,7 @@ class TracingConfiguration {
   SpanExportingPredicate warmUpRemover() {
     return span -> Stream.of(REQUEST_PATH, UPSTREAM_URL)
         .map(tag -> span.getTags().getOrDefault(tag, ""))
-        .noneMatch(url -> withoutQuery(url).contains("/" + WarmUp.ROUTE_ID + "-"));
+        .noneMatch(url -> url.endsWith(WarmUp.PATH));
   }
 
   private static String withoutQuery(String url) {

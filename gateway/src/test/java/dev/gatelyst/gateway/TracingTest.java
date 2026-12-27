@@ -3,6 +3,7 @@ package dev.gatelyst.gateway;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import dev.gatelyst.gateway.traffic.WarmUp;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
@@ -49,10 +50,12 @@ class TracingTest extends GatewayTestSupport {
   void tracesRequestsWithoutSecretsOrNoise() {
     get("/open/traced?key=query-secret", "Authorization", "Bearer header-secret");
 
+    get("/open/gatelyst-warm-up-fake");
+
     // One span for the request and one for the call to the upstream.
     await().atMost(Duration.ofSeconds(15)).until(() -> spansWith("/open/traced") == 2);
-    assertThat(SPANS.toString()).doesNotContain("query-secret", "header-secret", "gatelyst-warm-up",
-        "configFileLoader");
+    await().untilAsserted(() -> assertThat(spansWith("/open/gatelyst-warm-up-fake")).isEqualTo(2));
+    assertThat(SPANS.toString()).doesNotContain("query-secret", "header-secret", WarmUp.PATH, "configFileLoader");
   }
 
   private static long spansWith(String text) {

@@ -36,6 +36,8 @@ import reactor.netty.http.server.HttpServer;
 public class WarmUp implements RouteLocator, ApplicationRunner {
 
   public static final String ROUTE_ID = "gatelyst-warm-up";
+  /** Random, so that no client can pass off its requests as practice. */
+  public static final String PATH = "/" + ROUTE_ID + "-" + UUID.randomUUID();
   private static final Logger LOG = LoggerFactory.getLogger(WarmUp.class);
   private static final String LOCALHOST = "127.0.0.1";
   private static final int CLIENTS = 16;
@@ -64,13 +66,12 @@ public class WarmUp implements RouteLocator, ApplicationRunner {
     if (duration.isZero()) {
       return;
     }
-    String path = "/" + ROUTE_ID + "-" + UUID.randomUUID();
     DisposableServer upstream = HttpServer.create().host(LOCALHOST).port(0)
         .handle((request, response) -> response.sendString(Mono.just("ok")))
         .bindNow();
     try {
-      use(List.of(route(path, upstream.port())));
-      sendRequests(path);
+      use(List.of(route(upstream.port())));
+      sendRequests();
       LOG.info("Warm-up finished after {}", duration);
     } catch (RuntimeException e) {
       LOG.warn("Warm-up skipped, the first requests may be slow: {}", e.toString());
@@ -80,15 +81,15 @@ public class WarmUp implements RouteLocator, ApplicationRunner {
     }
   }
 
-  private void sendRequests(String path) {
-    String url = "http://" + LOCALHOST + ":" + environment.getRequiredProperty("local.server.port") + path;
+  private void sendRequests() {
+    String url = "http://" + LOCALHOST + ":" + environment.getRequiredProperty("local.server.port") + PATH;
     Mono<Void> request = HttpClient.create().get().uri(url).responseContent().then();
     Flux.range(0, CLIENTS).flatMap(client -> request.repeat()).take(duration).blockLast();
   }
 
-  private Route route(String path, int port) {
+  private Route route(int port) {
     return builder.routes()
-        .route(ROUTE_ID, spec -> spec.path(path)
+        .route(ROUTE_ID, spec -> spec.path(PATH)
             .metadata(Map.of(
                 RouteAuthFilter.AUTH_KEY, Auth.PUBLIC,
                 RateLimitFilter.LIMIT_KEY, new RateLimit(1_000_000, Duration.ofSeconds(1)),
