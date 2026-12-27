@@ -77,6 +77,7 @@ final class TestServices {
       server.createContext("/", TestServices::describeRequest);
       server.createContext("/slow", TestServices::answerLate);
       server.createContext("/status", TestServices::answerWithStatus);
+      server.createContext("/big", TestServices::sendALot);
       server.createContext("/keys", TestServices::sendKeys);
       server.start();
       return server;
@@ -108,6 +109,17 @@ final class TestServices {
       byte[] body = "from upstream".getBytes(StandardCharsets.UTF_8);
       exchange.sendResponseHeaders(STATUS.get(), body.length);
       exchange.getResponseBody().write(body);
+    }
+  }
+
+  /** More than network buffers hold, so a client that stops reading keeps the response open. */
+  private static void sendALot(HttpExchange exchange) throws IOException {
+    byte[] part = new byte[1024 * 1024];
+    try (exchange) {
+      exchange.sendResponseHeaders(STATUS.get(), 0);
+      for (int i = 0; i < 30 && STATUS.get() == 200; i++) {
+        exchange.getResponseBody().write(part);
+      }
     }
   }
 

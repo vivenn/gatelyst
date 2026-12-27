@@ -1,34 +1,32 @@
 package dev.gatelyst.gateway.traffic;
 
 import dev.gatelyst.gateway.routing.RouteFilterOrder;
-import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
-import io.github.resilience4j.reactor.circuitbreaker.operator.CircuitBreakerOperator;
-import java.io.IOException;
-import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.core.Ordered;
+import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
+import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
  * Stops calling an upstream that is down, so requests fail fast and the upstream can recover.
  *
- * <p>Only "not available" counts as a failure. A 500 is usually a bug in one endpoint, and must not cut off
- * the others.
+ * <p>A client must not be able to cause this for everyone else. So a slow upload is the client's fault, and a
+ * call counts as finished once the response starts, however slowly the client reads it.
  */
 @Component
 class CircuitBreakerFilter implements GlobalFilter, Ordered {
-
-  private static final Set<Integer> UNAVAILABLE = Set.of(502, 503, 504);
 
   private final CircuitBreakerRegistry breakers;
 
@@ -43,20 +41,20 @@ class CircuitBreakerFilter implements GlobalFilter, Ordered {
 
   @Override
   public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-    return chain.filter(exchange)
-        .then(Mono.defer(() -> failIfUnavailable(exchange.getResponse().getStatusCode())))
-        .transformDeferred(CircuitBreakerOperator.of(breakerFor(exchange)))
-        // The client already has the upstream's own answer. The error was only for the breaker.
-        .onErrorResume(UpstreamUnavailableException.class, e -> Mono.empty())
-        .onErrorMap(CallNotPermittedException.class, CircuitBreakerFilter::upstreamPaused);
-  }
+    CircuitBreaker breaker = breakerFor(exchange);
+    if (!breaker.tryAcquirePermission()) {
+      return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "circuit breaker is open"));
+    }
+    UpstreamCall call = new UpstreamCall(breaker);
+    exchange.getResponse().beforeCommit(() -> Mono.fromRunnable(
+        () -> call.answered(exchange.getResponse().getStatusCode())));
 
-  static boolean isUpstreamFailure(Throwable error) {
-    return switch (error) {
-      case UpstreamUnavailableException _, IOException _ -> true;
-      case ResponseStatusException e -> UNAVAILABLE.contains(e.getStatusCode().value());
-      default -> false;
-    };
+    AtomicBoolean uploaded = new AtomicBoolean();
+    return chain.filter(trackUpload(exchange, uploaded))
+        .onErrorMap(error -> isTimeout(error) && !uploaded.get(), CircuitBreakerFilter::slowClient)
+        .doOnError(call::failed)
+        .doOnSuccess(done -> call.answered(exchange.getResponse().getStatusCode()))
+        .doOnCancel(call::abandoned);
   }
 
   /** The address is part of the name, so a route that moves to a new upstream starts fresh. */
@@ -65,22 +63,21 @@ class CircuitBreakerFilter implements GlobalFilter, Ordered {
     return breakers.circuitBreaker(route.getId() + " " + route.getUri());
   }
 
-  private static Mono<Void> failIfUnavailable(HttpStatusCode status) {
-    return status != null && UNAVAILABLE.contains(status.value())
-        ? Mono.error(new UpstreamUnavailableException())
-        : Mono.empty();
+  private static ServerWebExchange trackUpload(ServerWebExchange exchange, AtomicBoolean uploaded) {
+    ServerHttpRequest request = new ServerHttpRequestDecorator(exchange.getRequest()) {
+      @Override
+      public Flux<DataBuffer> getBody() {
+        return super.getBody().doOnComplete(() -> uploaded.set(true));
+      }
+    };
+    return exchange.mutate().request(request).build();
   }
 
-  private static ResponseStatusException upstreamPaused(Throwable cause) {
-    return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "circuit breaker is open", cause);
+  private static boolean isTimeout(Throwable error) {
+    return error instanceof ResponseStatusException e && e.getStatusCode().isSameCodeAs(HttpStatus.GATEWAY_TIMEOUT);
   }
 
-  private static final class UpstreamUnavailableException extends RuntimeException {
-
-    private static final long serialVersionUID = 1L;
-
-    UpstreamUnavailableException() {
-      super("upstream unavailable", null, false, false);
-    }
+  private static ResponseStatusException slowClient(Throwable cause) {
+    return new ResponseStatusException(HttpStatus.REQUEST_TIMEOUT, "the client did not finish its upload", cause);
   }
 }

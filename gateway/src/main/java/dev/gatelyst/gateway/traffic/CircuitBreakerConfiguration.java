@@ -1,24 +1,41 @@
 package dev.gatelyst.gateway.traffic;
 
 import dev.gatelyst.gateway.config.GatelystProperties;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.SlidingWindowType;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class CircuitBreakerConfiguration {
 
-  /** Opens when at least half of the last 20 calls failed, once 10 calls were made. */
+  private static final Logger LOG = LoggerFactory.getLogger(CircuitBreakerConfiguration.class);
+
+  /**
+   * Opens when at least half of the calls in the last 10 seconds failed. A window of time, not of calls, keeps a
+   * short hiccup from cutting off a busy upstream.
+   */
   @Bean
   CircuitBreakerRegistry circuitBreakerRegistry(GatelystProperties properties) {
-    return CircuitBreakerRegistry.of(CircuitBreakerConfig.custom()
-        .slidingWindowSize(20)
+    CircuitBreakerRegistry registry = CircuitBreakerRegistry.of(CircuitBreakerConfig.custom()
+        .slidingWindowType(SlidingWindowType.TIME_BASED)
+        .slidingWindowSize(10)
         .minimumNumberOfCalls(10)
         .failureRateThreshold(50)
         .waitDurationInOpenState(properties.circuitBreakerPause())
         .permittedNumberOfCallsInHalfOpenState(3)
-        .recordException(CircuitBreakerFilter::isUpstreamFailure)
+        .maxWaitDurationInHalfOpenState(properties.circuitBreakerPause())
         .build());
+    registry.getEventPublisher().onEntryAdded(added -> logChanges(added.getAddedEntry()));
+    return registry;
+  }
+
+  private static void logChanges(CircuitBreaker breaker) {
+    breaker.getEventPublisher().onStateTransition(change -> LOG.warn("Circuit breaker for {}: {}",
+        change.getCircuitBreakerName(), change.getStateTransition()));
   }
 }

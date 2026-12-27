@@ -27,7 +27,7 @@ abstract class GatewayTestSupport {
   private static final Path CONFIG_FILE = newConfigFile();
 
   @LocalServerPort
-  private int port;
+  int port;
 
   @DynamicPropertySource
   static void settings(DynamicPropertyRegistry registry) {
@@ -51,6 +51,7 @@ abstract class GatewayTestSupport {
           - {id: private, path: /private/**, upstream: "%1$s", auth: JWT, timeout: PT1S}
           - {id: down, path: /down, upstream: "http://127.0.0.1:1", auth: PUBLIC, timeout: PT1S}
           - {id: status, path: /status, upstream: "%1$s", auth: PUBLIC, timeout: PT1S}
+          - {id: big, path: /big, upstream: "%1$s", auth: PUBLIC, timeout: PT5S}
           - {id: limited, path: /limited/**, upstream: "%1$s", auth: JWT, timeout: PT1S, rateLimit: {requests: 5, per: PT1H}}
           - {id: limited-open, path: /limited-open, upstream: "%1$s", auth: PUBLIC, timeout: PT1S, rateLimit: {requests: 2, per: PT1H}}
         """.formatted(TestServices.url());
