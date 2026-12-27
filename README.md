@@ -5,8 +5,8 @@ routing, JWT authentication, rate limiting, circuit breaking, timeouts and acces
 is a gateway that also checks its own setup and tells you what is unsafe, with optional AI review using your own API
 key.
 
-**Early development.** Everything under "What works" works today. Metrics, the configuration checks and the AI
-review are not built yet.
+**Early development.** Everything under "What works" works today. The configuration checks and the AI review are not
+built yet.
 
 ## What works
 
@@ -18,6 +18,7 @@ review are not built yet.
 - Stops calling a service that is down, and tries it again after a pause
 - Cuts off slow services, and answers every error in the same JSON format
 - Writes one JSON log line per request, with a trace id
+- Offers Prometheus metrics, OpenTelemetry traces, a Grafana dashboard and ready-made alerts
 - Passes the real client address to your services and drops faked ones
 - Blocks paths like `/public/../private` that could slip past a login check
 
@@ -57,6 +58,9 @@ docker run -p 8080:8080 -m 512m -v "$PWD":/config:ro \
 The image reads `/config/gatelyst.yml`. On Kubernetes, use `/actuator/health/readiness` on port 9090 as the
 readiness check: it answers 200 only after the gateway has warmed up.
 
+Java is slow until it has compiled the busiest code. With 2 CPUs under full load, that takes about a minute. On
+machines that small, set `gatelyst.warm-up` to `20s` or more.
+
 ## Rate limits
 
 Add a limit to a route:
@@ -70,6 +74,35 @@ counts as one client. A client over the limit gets a 429 with a `Retry-After` he
 
 Each copy of the gateway counts for itself unless you set `gatelyst.redis-uri`. If Redis stops answering, each
 copy goes back to counting for itself, so requests keep flowing.
+
+## Monitoring
+
+**Metrics.** Prometheus can read them at `http://localhost:9090/actuator/prometheus`. Besides the usual Java
+metrics, there are:
+
+| Metric | Meaning |
+|---|---|
+| `gatelyst_requests_seconds` | Number and duration of requests, by route, method and status |
+| `gatelyst_circuit_breaker_opened_total` | How often the gateway stopped calling a failing service |
+| `gatelyst_config_valid` | 0 when the new routes file was refused and the old routes are still in use |
+| `gatelyst_redis_up` | 0 when Redis does not answer and rate limits are not shared |
+| `gatelyst_login_keys_failures_total` | Failed attempts to fetch your login provider's keys |
+
+**Traces.** Every log line has a trace id. To send traces to an OpenTelemetry collector, set
+`management.tracing.export.enabled=true` and
+`management.opentelemetry.tracing.export.otlp.endpoint=http://collector:4318/v1/traces`. One in ten requests is
+traced; change that with `management.tracing.sampling.probability`. Traces and logs leave out query strings and
+login tokens.
+
+**Dashboard and alerts.** [deploy/monitoring](deploy/monitoring) has a Grafana dashboard and Prometheus alerts. To
+see everything on your own machine, create `gatelyst.yml` first and run the command below. If a route uses
+`auth: JWT`, set `GATELYST_JWT_JWKS_URI`, `GATELYST_JWT_ISSUER` and `GATELYST_JWT_AUDIENCE` in your shell before.
+
+```sh
+docker compose -f deploy/monitoring/compose.yml up
+```
+
+Grafana is then at `http://localhost:3001` and Jaeger at `http://localhost:16686`.
 
 ## Settings
 

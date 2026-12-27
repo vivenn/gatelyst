@@ -1,0 +1,55 @@
+groups:
+  - name: gatelyst
+    rules:
+      - alert: GatelystDown
+        expr: up{job="gatelyst"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Gateway {{ $labels.instance }} does not answer"
+
+      - alert: GatelystRouteFailing
+        expr: |
+          sum by (route) (rate(gatelyst_requests_seconds_count{status=~"5.."}[5m]))
+            / sum by (route) (rate(gatelyst_requests_seconds_count[5m])) > 0.05
+          and sum by (route) (rate(gatelyst_requests_seconds_count[5m])) > 0.1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the requests to route {{ $labels.route }} fail"
+
+      - alert: GatelystRouteSlow
+        expr: |
+          histogram_quantile(0.99, sum by (route, le) (rate(gatelyst_requests_seconds_bucket[5m]))) > 1
+          and sum by (route) (rate(gatelyst_requests_seconds_count[5m])) > 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "1 in 100 requests to route {{ $labels.route }} takes longer than {{ $value | humanizeDuration }}"
+
+      - alert: GatelystUpstreamPaused
+        expr: sum by (route) (increase(gatelyst_circuit_breaker_opened_total[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The service behind route {{ $labels.route }} is failing, so the gateway pauses calls to it"
+
+      - alert: GatelystConfigRefused
+        expr: gatelyst_config_valid == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} refused its new routes file and still uses the old routes"
+
+      - alert: GatelystRedisDown
+        expr: gatelyst_redis_up == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} cannot reach Redis, so rate limits are not shared"
+
+      - alert: GatelystLoginKeysFailing
+        expr: increase(gatelyst_login_keys_failures_total[5m]) > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} cannot fetch the login keys. Logins stop working after about an hour"

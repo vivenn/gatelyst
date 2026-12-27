@@ -1,0 +1,50 @@
+# Run with: promtool test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: a healthy gateway raises no alert
+    interval: 15s
+    input_series:
+      - {series: 'up{job="gatelyst", instance="a"}', values: '1x80'}
+      - {series: 'gatelyst_config_valid{instance="a"}', values: '1x80'}
+      - {series: 'gatelyst_redis_up{instance="a"}', values: '1x80'}
+      - {series: 'gatelyst_login_keys_failures_total{instance="a"}', values: '0x80'}
+      - {series: 'gatelyst_circuit_breaker_opened_total{route="orders"}', values: '0x80'}
+      - {series: 'gatelyst_requests_seconds_count{route="orders", status="200"}', values: '0+1500x80'}
+      - {series: 'gatelyst_requests_seconds_count{route="orders", status="502"}', values: '0+15x80'}
+      - {series: 'gatelyst_requests_seconds_bucket{route="orders", le="0.1"}', values: '0+1515x80'}
+      - {series: 'gatelyst_requests_seconds_bucket{route="orders", le="+Inf"}', values: '0+1515x80'}
+    alert_rule_test:
+      - {eval_time: 18m, alertname: GatelystDown}
+      - {eval_time: 18m, alertname: GatelystRouteFailing}
+      - {eval_time: 18m, alertname: GatelystRouteSlow}
+      - {eval_time: 18m, alertname: GatelystUpstreamPaused}
+      - {eval_time: 18m, alertname: GatelystConfigRefused}
+      - {eval_time: 18m, alertname: GatelystRedisDown}
+      - {eval_time: 18m, alertname: GatelystLoginKeysFailing}
+
+  - name: each problem raises its alert
+    interval: 15s
+    input_series:
+      - {series: 'up{job="gatelyst", instance="a"}', values: '0x80'}
+      - {series: 'gatelyst_config_valid{instance="a"}', values: '0x80'}
+      - {series: 'gatelyst_redis_up{instance="a"}', values: '0x80'}
+      - {series: 'gatelyst_login_keys_failures_total{instance="a"}', values: '0+1x80'}
+      - {series: 'gatelyst_circuit_breaker_opened_total{route="orders"}', values: '0+1x80'}
+      - {series: 'gatelyst_requests_seconds_count{route="orders", status="200"}', values: '0+75x80'}
+      - {series: 'gatelyst_requests_seconds_count{route="orders", status="502"}', values: '0+75x80'}
+      - {series: 'gatelyst_requests_seconds_bucket{route="orders", le="1.0"}', values: '0+75x80'}
+      - {series: 'gatelyst_requests_seconds_bucket{route="orders", le="2.5"}', values: '0+150x80'}
+      - {series: 'gatelyst_requests_seconds_bucket{route="orders", le="+Inf"}', values: '0+150x80'}
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 18m
+        exp_samples:
+          - {labels: '{alertname="GatelystDown"}', value: 1}
+          - {labels: '{alertname="GatelystRouteFailing"}', value: 1}
+          - {labels: '{alertname="GatelystRouteSlow"}', value: 1}
+          - {labels: '{alertname="GatelystUpstreamPaused"}', value: 1}
+          - {labels: '{alertname="GatelystConfigRefused"}', value: 1}
+          - {labels: '{alertname="GatelystRedisDown"}', value: 1}
+          - {labels: '{alertname="GatelystLoginKeysFailing"}', value: 1}

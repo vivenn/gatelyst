@@ -1,0 +1,62 @@
+# Runs the gateway with Prometheus, Grafana and Jaeger on your own machine:
+#   docker compose -f deploy/monitoring/compose.yml up
+# It reads gatelyst.yml from the root of the repository. Not meant for production: there is no login.
+name: gatelyst
+
+services:
+  gateway:
+    build: ../..
+    image: gatelyst
+    mem_limit: 512m
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["../../gatelyst.yml:/config/gatelyst.yml:ro"]
+    environment:
+      GATELYST_JWT_JWKS_URI:
+      GATELYST_JWT_ISSUER:
+      GATELYST_JWT_AUDIENCE:
+      MANAGEMENT_TRACING_EXPORT_ENABLED: "true"
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    mem_limit: 256m
+    ports: ["127.0.0.1:9091:9090"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    mem_limit: 768m
+    cpus: 1
+    ports: ["127.0.0.1:3001:3000"]
+    environment:
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/gatelyst.json
+    volumes: ["./dashboard.json:/dashboards/gatelyst.json:ro"]
+    configs:
+      - {source: datasource, target: /etc/grafana/provisioning/datasources/prometheus.yml}
+      - {source: dashboards, target: /etc/grafana/provisioning/dashboards/gatelyst.yml}
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    mem_limit: 256m
+    ports: ["127.0.0.1:16686:16686"]
+
+configs:
+  datasource:
+    content: |
+      apiVersion: 1
+      datasources:
+        - {name: Prometheus, type: prometheus, url: "http://prometheus:9090", isDefault: true}
+  dashboards:
+    content: |
+      apiVersion: 1
+      providers:
+        - {name: gatelyst, type: file, options: {path: /dashboards}}
