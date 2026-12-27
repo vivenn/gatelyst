@@ -60,3 +60,12 @@ half-written one.
 
 - `core`: the configuration format and its checks, with no web framework
 - `gateway`: the gateway itself, built on Spring Cloud Gateway
+
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as
+described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache License 2.0](LICENSE)

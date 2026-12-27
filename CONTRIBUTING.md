@@ -1,0 +1,62 @@
+# Contributing to Gatelyst
+
+Thanks for helping. Bug reports, documentation fixes and code are all welcome.
+
+## Before you start
+
+- **Small fix?** Open a pull request directly.
+- **New feature or a change in behaviour?** Open an issue first, so we can agree on it before you spend time.
+- **Security problem?** Do not open an issue. Follow [SECURITY.md](SECURITY.md).
+
+## Build and test
+
+You need Java 25 and Maven:
+
+```sh
+mvn verify
+```
+
+Or only Docker:
+
+```sh
+docker run --rm -v "$PWD":/app -w /app maven:3-eclipse-temurin-25 mvn verify
+```
+
+To run one test class while you work:
+
+```sh
+mvn test -pl gateway -am -Dtest=LoginTest -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+The tests start the real gateway with a local upstream and a local login provider. They need no internet
+access or accounts, apart from Maven downloading libraries the first time.
+
+## Where things are
+
+| Folder | What belongs there |
+|---|---|
+| `core` | The configuration format and its checks. No Spring here |
+| `gateway/.../config` | Settings, and loading the routes file |
+| `gateway/.../routing` | Turning the configuration into live routes |
+| `gateway/.../security` | Login checks and client addresses |
+| `gateway/.../web` | Errors, access log and blocked paths |
+
+## Rules for code
+
+- **Never block a request thread.** No `block()`, file access or slow work while handling a request.
+- **Fail closed.** If something is missing or unclear, refuse the request.
+- **Never log secrets.** That includes tokens, headers, query strings and request bodies.
+- **Keep classes small,** with one job each and names that say what they do.
+- **Comment only the reason** when the code cannot show it.
+- The build treats compiler warnings as errors.
+
+## Pull requests
+
+- Keep each pull request to one change.
+- Add a test that fails without your change.
+- If you claim something is faster, include how you measured it.
+- Update the README when users will notice the change.
+- Write commit messages as a short instruction, such as "Refuse requests with two Authorization headers".
+
+By contributing, you agree that your work is licensed under the [Apache License 2.0](LICENSE).
+Please also follow our [Code of Conduct](CODE_OF_CONDUCT.md).
