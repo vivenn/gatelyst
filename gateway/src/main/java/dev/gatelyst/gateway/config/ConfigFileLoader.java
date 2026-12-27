@@ -3,6 +3,8 @@ package dev.gatelyst.gateway.config;
 import dev.gatelyst.core.config.InvalidConfigException;
 import dev.gatelyst.gateway.routing.ActiveRoutes;
 import jakarta.annotation.PostConstruct;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,11 +26,15 @@ public class ConfigFileLoader {
 
   private final Path file;
   private final ActiveRoutes activeRoutes;
+  private final MeterRegistry metrics;
   private String lastSeen;
+  private volatile boolean readable = true;
+  private volatile boolean accepted = true;
 
-  public ConfigFileLoader(GatelystProperties properties, ActiveRoutes activeRoutes) {
+  public ConfigFileLoader(GatelystProperties properties, ActiveRoutes activeRoutes, MeterRegistry metrics) {
     this.file = properties.configFile();
     this.activeRoutes = activeRoutes;
+    this.metrics = metrics;
   }
 
   /** A bad file stops the startup: running without routes would only hide the mistake. */
@@ -36,20 +42,26 @@ public class ConfigFileLoader {
   void loadAtStartup() throws IOException {
     lastSeen = Files.readString(file);
     activeRoutes.activate(lastSeen);
+    Gauge.builder("gatelyst.config.valid", this, loader -> loader.readable && loader.accepted ? 1 : 0)
+        .description("1 when the routes file is in use, 0 when it was refused or cannot be read")
+        .register(metrics);
     LOG.info("Loaded routes from {}", file);
   }
 
   @Scheduled(fixedDelayString = "${gatelyst.reload-interval:2s}", initialDelayString = "${gatelyst.reload-interval:2s}")
   void reloadIfChanged() {
     String content = readOrNull();
+    readable = content != null;
     if (content == null || content.equals(lastSeen)) {
       return;
     }
     lastSeen = content;
     try {
       activeRoutes.activate(content);
+      accepted = true;
       LOG.info("Reloaded routes from {}", file);
     } catch (InvalidConfigException e) {
+      accepted = false;
       LOG.error("New routes refused, the previous ones stay active: {}", e.getMessage());
     }
   }

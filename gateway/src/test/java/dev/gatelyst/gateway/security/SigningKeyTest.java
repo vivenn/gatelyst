@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.nimbusds.jose.jwk.RSAKey;
 import dev.gatelyst.gateway.TestServices;
 import dev.gatelyst.gateway.config.GatelystProperties;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.URI;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
@@ -18,7 +19,7 @@ class SigningKeyTest {
 
   private final VirtualTimeScheduler clock = VirtualTimeScheduler.create();
   private final ReactiveJwtDecoder decoder = JwtDecoderConfiguration.decoder(new GatelystProperties.Jwt(
-      URI.create(TestServices.url() + "/keys"), TestServices.ISSUER, TestServices.AUDIENCE), clock);
+      URI.create(TestServices.url() + "/keys"), TestServices.ISSUER, TestServices.AUDIENCE), clock, new SimpleMeterRegistry());
 
   @AfterEach
   void repairTheLoginProvider() {

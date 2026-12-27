@@ -15,9 +15,13 @@ spring:
 
 management:
   server.port: 9090
-  endpoints.web.exposure.include: health
+  endpoints.web.exposure.include: health,prometheus
   endpoint.health.probes.enabled: true
   tracing.export.enabled: false
   otlp.metrics.export.enabled: false
+  # gatelyst.requests replaces these. Counting every request three times would only cost speed.
+  metrics.enable:
+    http: false
+    spring.cloud.gateway: false
 
 logging.structured.format.console: ecs

@@ -12,6 +12,8 @@ import io.lettuce.core.RedisURI;
 import io.lettuce.core.codec.ByteArrayCodec;
 import io.lettuce.core.codec.RedisCodec;
 import io.lettuce.core.codec.StringCodec;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -41,9 +43,17 @@ class RateLimiterConfiguration {
   }
 
   @Bean(initMethod = "connect")
-  RateLimiter rateLimiter(ObjectProvider<RedisClient> redis, GatelystProperties properties) {
+  RateLimiter rateLimiter(ObjectProvider<RedisClient> redis, GatelystProperties properties, MeterRegistry metrics) {
     RedisClient client = redis.getIfAvailable();
-    return new RateLimiter(localBuckets(), client == null ? Mono.empty() : sharedBuckets(client, RedisURI.create(properties.redisUri())));
+    if (client == null) {
+      return new RateLimiter(localBuckets(), Mono.empty());
+    }
+    RateLimiter limiter = new RateLimiter(localBuckets(),
+        sharedBuckets(client, RedisURI.create(properties.redisUri())));
+    Gauge.builder("gatelyst.redis.up", limiter, shared -> shared.isShared() ? 1 : 0)
+        .description("0 when Redis does not answer and each gateway copy counts rate limits on its own")
+        .register(metrics);
+    return limiter;
   }
 
   private static AsyncProxyManager<String> localBuckets() {

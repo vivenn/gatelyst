@@ -1,6 +1,8 @@
 package dev.gatelyst.gateway.security;
 
 import com.nimbusds.jose.jwk.JWKSet;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.netty.channel.ChannelOption;
 import java.net.URI;
 import java.text.ParseException;
@@ -41,11 +43,15 @@ final class SigningKeyClient {
 
   private SigningKeyClient() {}
 
-  static WebClient create(URI jwksUri, Scheduler timer) {
+  static WebClient create(URI jwksUri, Scheduler timer, MeterRegistry metrics) {
+    Counter failures = Counter.builder("gatelyst.login.keys.failures")
+        .description("Failed attempts to fetch the signing keys of the login provider")
+        .register(metrics);
     AtomicReference<Keys> lastKnown = new AtomicReference<>();
     Mono<String> keys = httpClient().get().uri(jwksUri).retrieve().bodyToMono(String.class)
         .doOnNext(SigningKeyClient::requireKeySet)
         .doOnNext(body -> lastKnown.set(new Keys(body, now(timer))))
+        .doOnError(error -> failures.increment())
         .onErrorResume(error -> duringOutage(lastKnown.get(), now(timer), error))
         .cache(body -> MIN_REFRESH_INTERVAL, error -> RETRY_AFTER_FAILURE, () -> Duration.ZERO, timer);
     return WebClient.builder()

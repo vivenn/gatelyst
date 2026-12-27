@@ -5,6 +5,7 @@ import dev.gatelyst.gateway.routing.RouteFilterOrder;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.time.Duration;
+import java.util.Map;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.cloud.gateway.route.Route;
@@ -73,7 +74,8 @@ class CircuitBreakerFilter implements GlobalFilter, Ordered {
   /** The address is part of the name, so a route that moves to a new upstream starts fresh. */
   private CircuitBreaker breakerFor(ServerWebExchange exchange) {
     Route route = exchange.getRequiredAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
-    return breakers.circuitBreaker(route.getId() + " " + route.getUri());
+    return breakers.circuitBreaker(route.getId() + " " + route.getUri(),
+        Map.of(CircuitBreakerConfiguration.ROUTE_TAG, route.getId()));
   }
 
   private static Duration timeout(ServerWebExchange exchange) {

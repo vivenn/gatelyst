@@ -72,6 +72,10 @@ class RateLimiter {
         .build();
   }
 
+  boolean isShared() {
+    return !sharedFailing.get();
+  }
+
   /** Logs changes only: one line per request would flood the log during an outage. */
   private void reportFailure(Throwable error) {
     if (sharedFailing.compareAndSet(false, true)) {

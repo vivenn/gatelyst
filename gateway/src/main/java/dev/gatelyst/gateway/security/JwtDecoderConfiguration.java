@@ -1,6 +1,7 @@
 package dev.gatelyst.gateway.security;
 
 import dev.gatelyst.gateway.config.GatelystProperties;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,17 +30,17 @@ class JwtDecoderConfiguration {
   private static final Duration KEY_LIFETIME = Duration.ofMinutes(5);
 
   @Bean
-  ReactiveJwtDecoder jwtDecoder(GatelystProperties properties) {
+  ReactiveJwtDecoder jwtDecoder(GatelystProperties properties, MeterRegistry metrics) {
     GatelystProperties.Jwt jwt = properties.jwt();
     if (!jwt.isConfigured()) {
       return token -> Mono.error(new IllegalStateException("JWT login is not configured"));
     }
-    return decoder(jwt, Schedulers.parallel());
+    return decoder(jwt, Schedulers.parallel(), metrics);
   }
 
   /** Spring's decoder keeps the keys it knows forever, so a new one replaces it regularly. */
-  static ReactiveJwtDecoder decoder(GatelystProperties.Jwt jwt, Scheduler timer) {
-    WebClient keys = SigningKeyClient.create(jwt.jwksUri(), timer);
+  static ReactiveJwtDecoder decoder(GatelystProperties.Jwt jwt, Scheduler timer, MeterRegistry metrics) {
+    WebClient keys = SigningKeyClient.create(jwt.jwksUri(), timer, metrics);
     OAuth2TokenValidator<Jwt> validator = validator(jwt);
     Mono<ReactiveJwtDecoder> current = Mono.fromSupplier(() -> newDecoder(jwt, keys, validator))
         .cache(KEY_LIFETIME, timer);

@@ -5,6 +5,8 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.SlidingWindowType;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class CircuitBreakerConfiguration {
 
+  static final String ROUTE_TAG = "route";
   private static final Logger LOG = LoggerFactory.getLogger(CircuitBreakerConfiguration.class);
 
   /**
@@ -20,7 +23,7 @@ class CircuitBreakerConfiguration {
    * short hiccup from cutting off a busy upstream.
    */
   @Bean
-  CircuitBreakerRegistry circuitBreakerRegistry(GatelystProperties properties) {
+  CircuitBreakerRegistry circuitBreakerRegistry(GatelystProperties properties, MeterRegistry metrics) {
     CircuitBreakerRegistry registry = CircuitBreakerRegistry.of(CircuitBreakerConfig.custom()
         .slidingWindowType(SlidingWindowType.TIME_BASED)
         .slidingWindowSize(10)
@@ -30,12 +33,21 @@ class CircuitBreakerConfiguration {
         .permittedNumberOfCallsInHalfOpenState(3)
         .maxWaitDurationInHalfOpenState(properties.circuitBreakerPause())
         .build());
-    registry.getEventPublisher().onEntryAdded(added -> logChanges(added.getAddedEntry()));
+    registry.getEventPublisher().onEntryAdded(added -> reportChanges(added.getAddedEntry(), metrics));
     return registry;
   }
 
-  private static void logChanges(CircuitBreaker breaker) {
-    breaker.getEventPublisher().onStateTransition(change -> LOG.warn("Circuit breaker for {}: {}",
-        change.getCircuitBreakerName(), change.getStateTransition()));
+  /** The counter exists before the first failure, because Prometheus only sees changes of a value it knows. */
+  private static void reportChanges(CircuitBreaker breaker, MeterRegistry metrics) {
+    Counter opened = Counter.builder("gatelyst.circuit.breaker.opened")
+        .description("How often the gateway stopped calling an upstream")
+        .tag(ROUTE_TAG, breaker.getTags().get(ROUTE_TAG))
+        .register(metrics);
+    breaker.getEventPublisher().onStateTransition(change -> {
+      LOG.warn("Circuit breaker for {}: {}", change.getCircuitBreakerName(), change.getStateTransition());
+      if (change.getStateTransition().getToState() == CircuitBreaker.State.OPEN) {
+        opened.increment();
+      }
+    });
   }
 }
