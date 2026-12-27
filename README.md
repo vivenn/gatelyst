@@ -1,9 +1,11 @@
-# Gatelyst
+# Gatelyst: a Java API gateway that reviews its own configuration
 
-An API gateway for Java teams that also reviews its own configuration.
+Gatelyst is an API gateway for Java and Spring Boot microservices, built on Spring Cloud Gateway. It handles
+routing, JWT authentication, timeouts and access logs from one YAML file. The goal is a gateway that also checks
+its own setup and tells you what is unsafe, with optional AI review using your own API key.
 
 **Early development.** Routing, login checks, live reload, error handling and access logs work today.
-Rate limits, metrics and the configuration review are not built yet.
+Rate limits, metrics, the configuration checks and the AI review are not built yet.
 
 ## What works
 
