@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.server.PathContainer;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
@@ -34,6 +37,22 @@ class PathPatternsTest {
     assertThat(PathPatterns.covers("/a/**", "/a")).isTrue();
     assertThat(PathPatterns.covers("/a/**", "/a/{id}/b")).isTrue();
     assertThat(PathPatterns.covers("/{id}", "/a")).isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/{x:admin|\\{}", "/{x:admin|\\}}", "/{x:(?x)admin #note}", "/{x:\\Qadmin\\E}",
+      "/{x:ad(?:min)}", "/{x:\\x61dmin}", "/ad{x:min}", "/{x:admin|[0-9]{2}}", "/{x:admin|\\\\}"})
+  void findsAdminHoweverItIsWritten(String pattern) {
+    assertThat(real(pattern).matches(PathContainer.parsePath("/admin"))).isTrue();
+
+    assertThat(PathPatterns.hasSegment(pattern, Set.of("admin"))).isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/{x:admin", "/{x:(admin}", "/{x:admin|a/b}"})
+  void reportsWhatItCannotRead(String pattern) {
+    assertThat(PathPatterns.hasSegment(pattern, Set.of("admin"))).isTrue();
+    assertThat(PathPatterns.covers(pattern, "/admin")).isFalse();
   }
 
   private static PathPattern real(String pattern) {
