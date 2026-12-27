@@ -36,7 +36,7 @@ class SharedRateLimitTest {
 
   private static ConfigurableApplicationContext start(Path routes) {
     return SpringApplication.run(GatelystApplication.class,
-        "--server.port=0", "--management.server.port=0", "--gatelyst.config-file=" + routes,
+        "--server.port=0", "--gatelyst.warm-up=0s", "--management.server.port=0", "--gatelyst.config-file=" + routes,
         "--gatelyst.redis-uri=" + System.getenv("GATELYST_TEST_REDIS"),
         "--gatelyst.jwt.jwks-uri=" + TestServices.url() + "/keys", "--gatelyst.jwt.issuer=" + TestServices.ISSUER);
   }

@@ -18,7 +18,8 @@ public record GatelystProperties(
     @DefaultValue Jwt jwt,
     @DefaultValue List<String> trustedProxies,
     URI redisUri,
-    @DefaultValue("10s") Duration circuitBreakerPause) {
+    @DefaultValue("10s") Duration circuitBreakerPause,
+    @DefaultValue("5s") Duration warmUp) {
 
   public record Jwt(URI jwksUri, String issuer, String audience) {
 

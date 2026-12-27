@@ -1,9 +1,11 @@
 package dev.gatelyst.gateway.web;
 
 import dev.gatelyst.gateway.security.ClientAddressResolver;
+import dev.gatelyst.gateway.traffic.WarmUp;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.core.annotation.Order;
@@ -38,7 +40,7 @@ class AccessLogFilter implements WebFilter {
   private void log(ServerWebExchange exchange, SignalType signal, long start) {
     var request = exchange.getRequest();
     Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
-    LOG.atInfo()
+    LOG.atLevel(isWarmUp(route) ? Level.DEBUG : Level.INFO)
         .addKeyValue("client", addresses.clientAddress(request))
         .addKeyValue("method", request.getMethod().name())
         .addKeyValue("path", request.getPath().value())
@@ -46,6 +48,10 @@ class AccessLogFilter implements WebFilter {
         .addKeyValue("status", status(exchange, signal))
         .addKeyValue("ms", Duration.ofNanos(System.nanoTime() - start).toMillis())
         .log("request");
+  }
+
+  private static boolean isWarmUp(Route route) {
+    return route != null && route.getId().equals(WarmUp.ROUTE_ID);
   }
 
   private static int status(ServerWebExchange exchange, SignalType signal) {
