@@ -22,10 +22,12 @@ class ConfigParserTest {
             upstream: https://orders.example.com:8443
             auth: JWT
             timeout: PT2S
+            rateLimit: {requests: 100, per: PT1M}
         """);
 
     assertThat(config.routes()).containsExactly(new Route(
-        "orders", "/orders/**", URI.create("https://orders.example.com:8443"), Auth.JWT, Duration.ofSeconds(2)));
+        "orders", "/orders/**", URI.create("https://orders.example.com:8443"), Auth.JWT, Duration.ofSeconds(2),
+        new RateLimit(100, Duration.ofMinutes(1))));
   }
 
   @Test
@@ -58,6 +60,14 @@ class ConfigParserTest {
       "routes: [{id: a, pathh: /a}]", "routes: [{id: a, auth: NONE}]", "routes: [{id: a, timeout: soon}]"})
   void refusesBrokenFiles(String text) {
     assertRefused(text);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "{}", "{requests: 10}", "{per: PT1S}", "{requests: 0, per: PT1S}", "{requests: -1, per: PT1S}",
+      "{requests: 10, per: PT0S}"})
+  void refusesAnUnusableRateLimit(String rateLimit) {
+    assertRefused(route("https://a.example.com").replace("}]", ", rateLimit: " + rateLimit + "}]"));
   }
 
   private static String route(String upstream) {

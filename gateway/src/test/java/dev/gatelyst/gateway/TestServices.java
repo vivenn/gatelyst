@@ -29,6 +29,9 @@ final class TestServices {
   static final AtomicInteger KEY_REQUESTS = new AtomicInteger();
   private static final HttpServer SERVER = start();
   private static volatile boolean keysAvailable = true;
+  /** What /status answers, and how often it was asked. */
+  static final AtomicInteger STATUS = new AtomicInteger(200);
+  static final AtomicInteger STATUS_REQUESTS = new AtomicInteger();
 
   private TestServices() {}
 
@@ -38,6 +41,10 @@ final class TestServices {
 
   static void keysAvailable(boolean available) {
     keysAvailable = available;
+  }
+
+  static String tokenFor(String user) {
+    return "Bearer " + token(validClaims().subject(user).build(), KEY);
   }
 
   static JWTClaimsSet.Builder validClaims() {
@@ -69,6 +76,7 @@ final class TestServices {
       server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
       server.createContext("/", TestServices::describeRequest);
       server.createContext("/slow", TestServices::answerLate);
+      server.createContext("/status", TestServices::answerWithStatus);
       server.createContext("/keys", TestServices::sendKeys);
       server.start();
       return server;
@@ -92,6 +100,15 @@ final class TestServices {
       Thread.currentThread().interrupt();
     }
     reply(exchange, "late");
+  }
+
+  private static void answerWithStatus(HttpExchange exchange) throws IOException {
+    STATUS_REQUESTS.incrementAndGet();
+    try (exchange) {
+      byte[] body = "from upstream".getBytes(StandardCharsets.UTF_8);
+      exchange.sendResponseHeaders(STATUS.get(), body.length);
+      exchange.getResponseBody().write(body);
+    }
   }
 
   private static void sendKeys(HttpExchange exchange) throws IOException {

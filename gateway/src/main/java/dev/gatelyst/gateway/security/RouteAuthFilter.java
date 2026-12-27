@@ -1,6 +1,7 @@
 package dev.gatelyst.gateway.security;
 
 import dev.gatelyst.core.config.Auth;
+import dev.gatelyst.gateway.routing.RouteFilterOrder;
 import java.util.List;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -22,6 +23,8 @@ import reactor.core.publisher.Mono;
 public class RouteAuthFilter implements GlobalFilter, Ordered {
 
   public static final String AUTH_KEY = "gatelyst.auth";
+  /** Holds the logged-in user. Missing on public routes. */
+  public static final String USER_ATTRIBUTE = "gatelyst.user";
   private static final String SCHEME = "Bearer ";
 
   private final ReactiveJwtDecoder decoder;
@@ -32,7 +35,7 @@ public class RouteAuthFilter implements GlobalFilter, Ordered {
 
   @Override
   public int getOrder() {
-    return Ordered.HIGHEST_PRECEDENCE + 100;
+    return RouteFilterOrder.LOGIN;
   }
 
   @Override
@@ -40,7 +43,12 @@ public class RouteAuthFilter implements GlobalFilter, Ordered {
     if (isPublic(exchange)) {
       return chain.filter(exchange);
     }
-    return verify(exchange).then(Mono.defer(() -> chain.filter(exchange)));
+    return verify(exchange).flatMap(jwt -> {
+      if (jwt.getSubject() != null) {
+        exchange.getAttributes().put(USER_ATTRIBUTE, jwt.getSubject());
+      }
+      return chain.filter(exchange);
+    });
   }
 
   /** Anything not marked public needs a login, including routes that lost their marking. */

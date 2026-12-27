@@ -20,7 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** Starts the whole gateway with a routes file that each test may change. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"gatelyst.reload-interval=50ms", "management.server.port=0"})
+    properties = {"gatelyst.reload-interval=50ms", "management.server.port=0", "gatelyst.circuit-breaker-pause=500ms"})
 abstract class GatewayTestSupport {
 
   private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -50,6 +50,9 @@ abstract class GatewayTestSupport {
           - {id: slow, path: /slow, upstream: "%1$s", auth: PUBLIC, timeout: PT0.3S}
           - {id: private, path: /private/**, upstream: "%1$s", auth: JWT, timeout: PT1S}
           - {id: down, path: /down, upstream: "http://127.0.0.1:1", auth: PUBLIC, timeout: PT1S}
+          - {id: status, path: /status, upstream: "%1$s", auth: PUBLIC, timeout: PT1S}
+          - {id: limited, path: /limited/**, upstream: "%1$s", auth: JWT, timeout: PT1S, rateLimit: {requests: 5, per: PT1H}}
+          - {id: limited-open, path: /limited-open, upstream: "%1$s", auth: PUBLIC, timeout: PT1S, rateLimit: {requests: 2, per: PT1H}}
         """.formatted(TestServices.url());
   }
 
