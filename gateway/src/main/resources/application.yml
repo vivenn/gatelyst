@@ -1,0 +1,23 @@
+server:
+  port: 8080
+  shutdown: graceful
+  # Spring trusts X-Forwarded-For from anyone on Kubernetes unless this is off.
+  # Use gatelyst.trusted-proxies instead.
+  forward-headers-strategy: none
+
+spring:
+  application.name: gatelyst
+  # Puts the trace id on log lines written from non-blocking code.
+  reactor.context-propagation: auto
+  cloud.gateway.server.webflux:
+    httpclient:
+      connect-timeout: 1000
+
+management:
+  server.port: 9090
+  endpoints.web.exposure.include: health
+  endpoint.health.probes.enabled: true
+  tracing.export.enabled: false
+  otlp.metrics.export.enabled: false
+
+logging.structured.format.console: ecs

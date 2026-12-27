@@ -1,0 +1,114 @@
+package dev.gatelyst.gateway;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** A real upstream and a real login provider on local ports. */
+final class TestServices {
+
+  static final String ISSUER = "https://login.example.com";
+  static final String AUDIENCE = "gatelyst-tests";
+  static final RSAKey KEY = newKey("known");
+  static final AtomicInteger KEY_REQUESTS = new AtomicInteger();
+  private static final HttpServer SERVER = start();
+  private static volatile boolean keysAvailable = true;
+
+  private TestServices() {}
+
+  static String url() {
+    return "http://127.0.0.1:" + SERVER.getAddress().getPort();
+  }
+
+  static void keysAvailable(boolean available) {
+    keysAvailable = available;
+  }
+
+  static JWTClaimsSet.Builder validClaims() {
+    return new JWTClaimsSet.Builder().subject("user").issuer(ISSUER).audience(AUDIENCE)
+        .expirationTime(Date.from(Instant.now().plusSeconds(600)));
+  }
+
+  static String token(JWTClaimsSet claims, RSAKey key) {
+    try {
+      var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
+      jwt.sign(new RSASSASigner(key));
+      return jwt.serialize();
+    } catch (JOSEException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  static RSAKey newKey(String id) {
+    try {
+      return new RSAKeyGenerator(2048).keyID(id).generate();
+    } catch (JOSEException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static HttpServer start() {
+    try {
+      HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+      server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+      server.createContext("/", TestServices::describeRequest);
+      server.createContext("/slow", TestServices::answerLate);
+      server.createContext("/keys", TestServices::sendKeys);
+      server.start();
+      return server;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void describeRequest(HttpExchange exchange) throws IOException {
+    var headers = exchange.getRequestHeaders();
+    reply(exchange, "path=%s for=%s proto=%s forwarded=%s".formatted(exchange.getRequestURI().getRawPath(),
+        headers.get("X-Forwarded-For"), headers.get("X-Forwarded-Proto"), headers.get("Forwarded")));
+  }
+
+  private static void answerLate(HttpExchange exchange) throws IOException {
+    try {
+      Thread.sleep(3_000);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    reply(exchange, "late");
+  }
+
+  private static void sendKeys(HttpExchange exchange) throws IOException {
+    KEY_REQUESTS.incrementAndGet();
+    if (!keysAvailable) {
+      try (exchange) {
+        exchange.sendResponseHeaders(500, -1);
+      }
+      return;
+    }
+    exchange.getResponseHeaders().set("Content-Type", "application/json");
+    reply(exchange, new JWKSet(KEY.toPublicJWK()).toString());
+  }
+
+  private static void reply(HttpExchange exchange, String text) throws IOException {
+    byte[] body = text.getBytes(StandardCharsets.UTF_8);
+    try (exchange) {
+      exchange.sendResponseHeaders(200, body.length);
+      exchange.getResponseBody().write(body);
+    }
+  }
+}
