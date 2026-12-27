@@ -6,13 +6,11 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import reactor.core.publisher.Flux;
 
-/** Watches the request body, to tell a slow or broken client from a slow or broken upstream. */
+/** Watches how long the client takes to send its request. */
 final class Upload extends ServerHttpRequestDecorator {
 
-  private enum State { RUNNING, FINISHED, BROKEN }
-
-  private volatile State state = State.RUNNING;
-  private volatile long finishedAt;
+  private final long start = System.nanoTime();
+  private volatile Duration duration;
 
   Upload(ServerHttpRequest request) {
     super(request);
@@ -20,26 +18,16 @@ final class Upload extends ServerHttpRequestDecorator {
 
   @Override
   public Flux<DataBuffer> getBody() {
-    return super.getBody()
-        .doOnComplete(this::finished)
-        .doOnError(error -> state = State.BROKEN);
+    return super.getBody().doOnComplete(() -> duration = Duration.ofNanos(System.nanoTime() - start));
   }
 
-  boolean isRunning() {
-    return state == State.RUNNING;
+  boolean isFinished() {
+    return duration != null;
   }
 
-  boolean isBroken() {
-    return state == State.BROKEN;
-  }
-
-  /** The upstream is only to blame for a timeout if it had at least half of the time for itself. */
-  boolean leftEnoughTime(Duration timeout) {
-    return state == State.FINISHED && System.nanoTime() - finishedAt >= timeout.toNanos() / 2;
-  }
-
-  private void finished() {
-    finishedAt = System.nanoTime();
-    state = State.FINISHED;
+  /** True when the client used at most a tenth of the time, so the upstream had the rest. */
+  boolean wasQuick(Duration timeout) {
+    Duration taken = duration;
+    return taken != null && taken.compareTo(timeout.dividedBy(10)) <= 0;
   }
 }

@@ -77,6 +77,7 @@ final class TestServices {
       server.createContext("/", TestServices::describeRequest);
       server.createContext("/slow", TestServices::answerLate);
       server.createContext("/status", TestServices::answerWithStatus);
+      server.createContext("/impatient", TestServices::hangUpOnUploads);
       server.createContext("/upload", TestServices::receiveUpload);
       server.createContext("/big", TestServices::sendALot);
       server.createContext("/keys", TestServices::sendKeys);
@@ -113,12 +114,21 @@ final class TestServices {
     }
   }
 
+  /** Closes the connection when an upload does not arrive at once, like many servers do. */
+  private static void hangUpOnUploads(HttpExchange exchange) throws IOException {
+    if (exchange.getRequestHeaders().containsKey("Content-Length")) {
+      exchange.close();
+    } else {
+      reply(exchange, "ok");
+    }
+  }
+
   /** Needs a moment after the upload, like a service that saves a file. */
   private static void receiveUpload(HttpExchange exchange) throws IOException {
     try (exchange) {
       exchange.getRequestBody().readAllBytes();
       if (STATUS.get() == 200) {
-        Thread.sleep(400);
+        Thread.sleep(700);
       }
       exchange.sendResponseHeaders(STATUS.get(), -1);
     } catch (InterruptedException e) {

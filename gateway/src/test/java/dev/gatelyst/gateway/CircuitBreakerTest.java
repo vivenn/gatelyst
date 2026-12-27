@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CircuitBreakerTest extends GatewayTestSupport {
 
@@ -92,11 +94,12 @@ class CircuitBreakerTest extends GatewayTestSupport {
     }
   }
 
-  @Test
-  void uploadsFinishedAtTheLastMomentCannotCutOffTheUpstream() throws Exception {
-    List<Socket> uploads = startUploads(40);
+  @ParameterizedTest
+  @ValueSource(ints = {450, 800})
+  void slowlyFinishedUploadsCannotCutOffTheUpstream(int uploadMillis) throws Exception {
+    List<Socket> uploads = startUploads("/upload", 40);
     try {
-      Thread.sleep(800);
+      Thread.sleep(uploadMillis);
       for (Socket upload : uploads) {
         upload.getOutputStream().write("rest".getBytes(StandardCharsets.US_ASCII));
       }
@@ -112,7 +115,7 @@ class CircuitBreakerTest extends GatewayTestSupport {
 
   @Test
   void brokenUploadsCannotCutOffTheUpstream() throws Exception {
-    List<Socket> uploads = startUploads(40);
+    List<Socket> uploads = startUploads("/upload", 40);
     Thread.sleep(200);
     for (Socket upload : uploads) {
       upload.setSoLinger(true, 0);
@@ -124,12 +127,26 @@ class CircuitBreakerTest extends GatewayTestSupport {
   }
 
   @Test
+  void uploadsTheUpstreamGaveUpOnCannotCutItOff() throws Exception {
+    List<Socket> uploads = startUploads("/impatient", 40);
+    try {
+      for (Socket upload : uploads) {
+        assertThat(firstLine(upload)).containsAnyOf("408", "502");
+      }
+
+      assertThat(get("/impatient").statusCode()).isEqualTo(200);
+    } finally {
+      closeAll(uploads);
+    }
+  }
+
+  @Test
   void unfinishedUploadsCannotKeepTheUpstreamPaused() throws Exception {
     STATUS.set(503);
     callUntilPaused("/upload");
     STATUS.set(200);
     Thread.sleep(550);
-    List<Socket> uploads = startUploads(3);
+    List<Socket> uploads = startUploads("/upload", 3);
     try {
       Thread.sleep(150);
 
@@ -139,10 +156,10 @@ class CircuitBreakerTest extends GatewayTestSupport {
     }
   }
 
-  private List<Socket> startUploads(int count) throws IOException {
+  private List<Socket> startUploads(String path, int count) throws IOException {
     List<Socket> uploads = new ArrayList<>();
     for (int i = 0; i < count; i++) {
-      uploads.add(send("POST /upload HTTP/1.1\r\nHost: x\r\nContent-Length: 8\r\n\r\npart"));
+      uploads.add(send("POST " + path + " HTTP/1.1\r\nHost: x\r\nContent-Length: 8\r\n\r\npart"));
     }
     return uploads;
   }

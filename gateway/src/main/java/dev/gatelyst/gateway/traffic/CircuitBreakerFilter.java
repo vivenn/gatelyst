@@ -47,35 +47,27 @@ class CircuitBreakerFilter implements GlobalFilter, Ordered {
     if (!breaker.tryAcquirePermission()) {
       return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "circuit breaker is open"));
     }
-    UpstreamCall call = new UpstreamCall(breaker);
+    Duration timeout = timeout(exchange);
+    Upload upload = new Upload(exchange.getRequest());
+    UpstreamCall call = new UpstreamCall(breaker, () -> upload.wasQuick(timeout));
     exchange.getResponse().beforeCommit(() -> Mono.fromRunnable(
         () -> call.answered(exchange.getResponse().getStatusCode())));
 
-    Upload upload = new Upload(exchange.getRequest());
-    Disposable probeLimit = limitProbe(breaker, upload, call);
+    Disposable probeLimit = limitProbe(upload, call);
     return chain.filter(exchange.mutate().request(upload).build())
-        .onErrorMap(error -> isTimeout(error) && !upload.leftEnoughTime(timeout(exchange)),
-            CircuitBreakerFilter::slowClient)
-        .doOnError(error -> report(error, upload, call))
+        .onErrorMap(error -> isTimeout(error) && !upload.wasQuick(timeout), CircuitBreakerFilter::slowClient)
+        .doOnError(call::failed)
         .doOnSuccess(done -> call.answered(exchange.getResponse().getStatusCode()))
         .doOnCancel(call::abandoned)
         .doFinally(signal -> probeLimit.dispose());
   }
 
   /** Only a few calls may test a paused upstream. An unfinished upload must give its place to someone else. */
-  private Disposable limitProbe(CircuitBreaker breaker, Upload upload, UpstreamCall call) {
-    if (breaker.getState() != CircuitBreaker.State.HALF_OPEN) {
+  private Disposable limitProbe(Upload upload, UpstreamCall call) {
+    if (!call.isProbe()) {
       return Disposables.disposed();
     }
-    return Mono.delay(probeUploadTime).filter(tick -> upload.isRunning()).subscribe(tick -> call.abandoned());
-  }
-
-  private static void report(Throwable error, Upload upload, UpstreamCall call) {
-    if (upload.isBroken()) {
-      call.abandoned();
-    } else {
-      call.failed(error);
-    }
+    return Mono.delay(probeUploadTime).filter(tick -> !upload.isFinished()).subscribe(tick -> call.abandoned());
   }
 
   /** The address is part of the name, so a route that moves to a new upstream starts fresh. */
@@ -94,6 +86,6 @@ class CircuitBreakerFilter implements GlobalFilter, Ordered {
   }
 
   private static ResponseStatusException slowClient(Throwable cause) {
-    return new ResponseStatusException(HttpStatus.REQUEST_TIMEOUT, "the client did not finish its upload", cause);
+    return new ResponseStatusException(HttpStatus.REQUEST_TIMEOUT, "the client sent its request too slowly", cause);
   }
 }
