@@ -12,7 +12,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
 /** Compares our answers with the matcher the gateway really uses. */
 class PathPatternsTest {
 
-  private static final List<String> SEGMENTS = List.of("a", "b", "ab", "", "*", "{id}", "a*", "{x:a+}");
+  private static final List<String> SEGMENTS = List.of("a", "b", "ab", "", "*", "{id}", "a*", "a?", "{x:a+}", "{x:[ab]{1,2}}");
   private static final List<String> ENDINGS = List.of("", "/**", "/{*rest}");
 
   @Test

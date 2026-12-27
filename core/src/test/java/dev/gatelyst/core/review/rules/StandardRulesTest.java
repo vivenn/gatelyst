@@ -25,10 +25,22 @@ class StandardRulesTest {
       GL001:HIGH   | /admin              | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
       GL001:HIGH   | /api/ADMIN/**       | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
       GL001:HIGH   | /{tenant}/actuator  | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+      GL001:HIGH   | /admi?              | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+      GL001:HIGH   | /adm*/**            | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+      GL001:HIGH   | '/{x:admin|shop}'    | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+      GL001:HIGH   | '/{x:(?i)ADM[a-z]{2}}' | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+                   | /{id}               | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+                   | /{x:.+}             | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+                   | /shop-*             | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
                    | /admin/**           | https://a.example.com      | JWT    | PT2S  |
                    | /administration-fee | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
       GL002:HIGH   | /**                 | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
       GL002:HIGH   | /{*path}            | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+      GL002:HIGH   | /{tenant}/**        | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+      GL002:HIGH   | /*/{*rest}          | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+      GL002:HIGH   | /{x:.*}/**          | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+                   | /shop/**            | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
+                   | /{x:shop}/**        | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
                    | /**                 | https://a.example.com      | JWT    | PT2S  |
                    | /*                  | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1S}
       GL004:HIGH   | /a                  | http://a.example.com       | JWT    | PT2S  |
@@ -44,6 +56,10 @@ class StandardRulesTest {
       GL005:HIGH   | /a                  | http://[::ffff:169.254.169.254] | JWT | PT2S |
       GL005:HIGH   | /a                  | http://[fd00:ec2::254]     | JWT    | PT2S  |
       GL005:HIGH   | /a                  | http://100.100.100.200     | JWT    | PT2S  |
+      GL005:HIGH   | /a                  | http://[fd20:ce::254]      | JWT    | PT2S  |
+      GL005:HIGH   | /a                  | http://168.63.129.16       | JWT    | PT2S  |
+      GL005:HIGH   | /a                  | http://instance-data       | JWT    | PT2S  |
+      GL005:HIGH   | /a                  | http://instance-data.ec2.internal | JWT    | PT2S  |
       GL005:HIGH   | /a                  | http://Metadata.google.internal. | JWT | PT2S |
       GL006:HIGH   | /api/login          | https://a.example.com      | PUBLIC | PT2S  |
                    | /api/login          | https://a.example.com      | PUBLIC | PT2S  | {requests: 9, per: PT1M}

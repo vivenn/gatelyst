@@ -7,14 +7,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Says where an upstream lives, from its address alone. It never asks DNS. */
 final class Hosts {
 
-  private static final Set<String> METADATA_NAMES = Set.of("metadata", "metadata.google.internal");
-  /** The addresses outside the link-local range that AWS (IPv6) and Alibaba Cloud use. */
+  private static final Set<String> METADATA_NAMES = Set.of("metadata", "metadata.google.internal",
+      "instance-data", "instance-data.ec2.internal");
+  /** Outside the link-local range: AWS and Google Cloud with IPv6, Alibaba Cloud, Azure. */
   private static final Set<InetAddress> METADATA_ADDRESSES =
-      Set.of(InetAddress.ofLiteral("fd00:ec2::254"), InetAddress.ofLiteral("100.100.100.200"));
+      Stream.of("fd00:ec2::254", "fd20:ce::254", "100.100.100.200", "168.63.129.16")
+          .map(InetAddress::ofLiteral).collect(Collectors.toUnmodifiableSet());
   private static final List<String> PRIVATE_ENDINGS =
       List.of(".localhost", ".local", ".internal", ".svc", ".lan", ".home.arpa");
 
