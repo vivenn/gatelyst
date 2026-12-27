@@ -1,6 +1,7 @@
 package dev.gatelyst.gateway.security;
 
 import dev.gatelyst.core.config.Auth;
+import java.util.List;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.cloud.gateway.route.Route;
@@ -49,11 +50,12 @@ public class RouteAuthFilter implements GlobalFilter, Ordered {
   }
 
   private Mono<Jwt> verify(ServerWebExchange exchange) {
-    String header = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-    if (header == null || !header.regionMatches(true, 0, SCHEME, 0, SCHEME.length())) {
+    List<String> headers = exchange.getRequest().getHeaders().getOrEmpty(HttpHeaders.AUTHORIZATION);
+    // With two headers, the upstream could trust the one we did not check.
+    if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, SCHEME, 0, SCHEME.length())) {
       return Mono.error(unauthorized(exchange));
     }
-    return decoder.decode(header.substring(SCHEME.length()).trim())
+    return decoder.decode(headers.getFirst().substring(SCHEME.length()).trim())
         .switchIfEmpty(Mono.error(() -> unauthorized(exchange)))
         .onErrorMap(JwtException.class, e -> unauthorized(exchange))
         .onErrorMap(IllegalStateException.class, RouteAuthFilter::loginUnavailable);

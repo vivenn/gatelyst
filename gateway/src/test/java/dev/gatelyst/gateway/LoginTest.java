@@ -32,6 +32,15 @@ class LoginTest extends GatewayTestSupport {
   }
 
   @Test
+  void refusesTwoAuthorizationHeaders() {
+    String valid = "Bearer " + token(validClaims().build(), KEY);
+
+    var response = get("/private/orders", "Authorization", valid, "Authorization", "Bearer someone-else");
+
+    assertThat(response.statusCode()).isEqualTo(401);
+  }
+
+  @Test
   void refusesAnExpiredToken() {
     assertRefused(validClaims().expirationTime(Date.from(Instant.now().minusSeconds(3_600))).build());
   }
