@@ -92,6 +92,61 @@ class CircuitBreakerTest extends GatewayTestSupport {
     }
   }
 
+  @Test
+  void uploadsFinishedAtTheLastMomentCannotCutOffTheUpstream() throws Exception {
+    List<Socket> uploads = startUploads(40);
+    try {
+      Thread.sleep(800);
+      for (Socket upload : uploads) {
+        upload.getOutputStream().write("rest".getBytes(StandardCharsets.US_ASCII));
+      }
+      for (Socket upload : uploads) {
+        assertThat(firstLine(upload)).contains("408");
+      }
+
+      assertThat(get("/upload").statusCode()).isEqualTo(200);
+    } finally {
+      closeAll(uploads);
+    }
+  }
+
+  @Test
+  void brokenUploadsCannotCutOffTheUpstream() throws Exception {
+    List<Socket> uploads = startUploads(40);
+    Thread.sleep(200);
+    for (Socket upload : uploads) {
+      upload.setSoLinger(true, 0);
+    }
+    closeAll(uploads);
+    Thread.sleep(200);
+
+    assertThat(get("/upload").statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void unfinishedUploadsCannotKeepTheUpstreamPaused() throws Exception {
+    STATUS.set(503);
+    callUntilPaused("/upload");
+    STATUS.set(200);
+    Thread.sleep(550);
+    List<Socket> uploads = startUploads(3);
+    try {
+      Thread.sleep(150);
+
+      assertThat(get("/upload").statusCode()).isEqualTo(200);
+    } finally {
+      closeAll(uploads);
+    }
+  }
+
+  private List<Socket> startUploads(int count) throws IOException {
+    List<Socket> uploads = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      uploads.add(send("POST /upload HTTP/1.1\r\nHost: x\r\nContent-Length: 8\r\n\r\npart"));
+    }
+    return uploads;
+  }
+
   private void callUntilPaused(String path) {
     for (int i = 0; i < 500; i++) {
       if (get(path).body().contains("Service Unavailable")) {

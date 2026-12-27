@@ -77,6 +77,7 @@ final class TestServices {
       server.createContext("/", TestServices::describeRequest);
       server.createContext("/slow", TestServices::answerLate);
       server.createContext("/status", TestServices::answerWithStatus);
+      server.createContext("/upload", TestServices::receiveUpload);
       server.createContext("/big", TestServices::sendALot);
       server.createContext("/keys", TestServices::sendKeys);
       server.start();
@@ -109,6 +110,19 @@ final class TestServices {
       byte[] body = "from upstream".getBytes(StandardCharsets.UTF_8);
       exchange.sendResponseHeaders(STATUS.get(), body.length);
       exchange.getResponseBody().write(body);
+    }
+  }
+
+  /** Needs a moment after the upload, like a service that saves a file. */
+  private static void receiveUpload(HttpExchange exchange) throws IOException {
+    try (exchange) {
+      exchange.getRequestBody().readAllBytes();
+      if (STATUS.get() == 200) {
+        Thread.sleep(400);
+      }
+      exchange.sendResponseHeaders(STATUS.get(), -1);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
     }
   }
 
