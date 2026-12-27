@@ -21,38 +21,43 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** A real upstream and a real login provider on local ports. */
-final class TestServices {
+public final class TestServices {
 
-  static final String ISSUER = "https://login.example.com";
-  static final String AUDIENCE = "gatelyst-tests";
-  static final RSAKey KEY = newKey("known");
+  public static final String ISSUER = "https://login.example.com";
+  public static final String AUDIENCE = "gatelyst-tests";
+  public static final RSAKey KEY = newKey("known");
   static final AtomicInteger KEY_REQUESTS = new AtomicInteger();
   private static final HttpServer SERVER = start();
   private static volatile boolean keysAvailable = true;
+  private static volatile RSAKey currentKey = KEY;
   /** What /status answers, and how often it was asked. */
   static final AtomicInteger STATUS = new AtomicInteger(200);
   static final AtomicInteger STATUS_REQUESTS = new AtomicInteger();
 
   private TestServices() {}
 
-  static String url() {
+  public static String url() {
     return "http://127.0.0.1:" + SERVER.getAddress().getPort();
   }
 
-  static void keysAvailable(boolean available) {
+  public static void keysAvailable(boolean available) {
     keysAvailable = available;
+  }
+
+  public static void useKey(RSAKey key) {
+    currentKey = key;
   }
 
   static String tokenFor(String user) {
     return "Bearer " + token(validClaims().subject(user).build(), KEY);
   }
 
-  static JWTClaimsSet.Builder validClaims() {
+  public static JWTClaimsSet.Builder validClaims() {
     return new JWTClaimsSet.Builder().subject("user").issuer(ISSUER).audience(AUDIENCE)
         .expirationTime(Date.from(Instant.now().plusSeconds(600)));
   }
 
-  static String token(JWTClaimsSet claims, RSAKey key) {
+  public static String token(JWTClaimsSet claims, RSAKey key) {
     try {
       var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
       jwt.sign(new RSASSASigner(key));
@@ -62,7 +67,7 @@ final class TestServices {
     }
   }
 
-  static RSAKey newKey(String id) {
+  public static RSAKey newKey(String id) {
     try {
       return new RSAKeyGenerator(2048).keyID(id).generate();
     } catch (JOSEException e) {
@@ -156,7 +161,7 @@ final class TestServices {
       return;
     }
     exchange.getResponseHeaders().set("Content-Type", "application/json");
-    reply(exchange, new JWKSet(KEY.toPublicJWK()).toString());
+    reply(exchange, new JWKSet(currentKey.toPublicJWK()).toString());
   }
 
   private static void reply(HttpExchange exchange, String text) throws IOException {

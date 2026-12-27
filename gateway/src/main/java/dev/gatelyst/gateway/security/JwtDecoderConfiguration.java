@@ -1,6 +1,7 @@
 package dev.gatelyst.gateway.security;
 
 import dev.gatelyst.gateway.config.GatelystProperties;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
@@ -15,12 +16,17 @@ import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
+import reactor.core.scheduler.Schedulers;
 
 @Configuration(proxyBeanMethods = false)
 class JwtDecoderConfiguration {
 
   private static final Logger LOG = LoggerFactory.getLogger(JwtDecoderConfiguration.class);
+  /** How long a key that the login provider withdrew can still be accepted. */
+  private static final Duration KEY_LIFETIME = Duration.ofMinutes(5);
 
   @Bean
   ReactiveJwtDecoder jwtDecoder(GatelystProperties properties) {
@@ -28,12 +34,26 @@ class JwtDecoderConfiguration {
     if (!jwt.isConfigured()) {
       return token -> Mono.error(new IllegalStateException("JWT login is not configured"));
     }
+    return decoder(jwt, Schedulers.parallel());
+  }
+
+  /** Spring's decoder keeps the keys it knows forever, so a new one replaces it regularly. */
+  static ReactiveJwtDecoder decoder(GatelystProperties.Jwt jwt, Scheduler timer) {
+    WebClient keys = SigningKeyClient.create(jwt.jwksUri(), timer);
+    OAuth2TokenValidator<Jwt> validator = validator(jwt);
+    Mono<ReactiveJwtDecoder> current = Mono.fromSupplier(() -> newDecoder(jwt, keys, validator))
+        .cache(KEY_LIFETIME, timer);
+    return token -> current.flatMap(decoder -> decoder.decode(token));
+  }
+
+  private static ReactiveJwtDecoder newDecoder(GatelystProperties.Jwt jwt, WebClient keys,
+      OAuth2TokenValidator<Jwt> validator) {
     NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwt.jwksUri().toString())
         .jwsAlgorithm(SignatureAlgorithm.RS256)
         .jwsAlgorithm(SignatureAlgorithm.ES256)
-        .webClient(SigningKeyClient.create(jwt.jwksUri()))
+        .webClient(keys)
         .build();
-    decoder.setJwtValidator(validator(jwt));
+    decoder.setJwtValidator(validator);
     return decoder;
   }
 
