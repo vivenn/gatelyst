@@ -7,15 +7,12 @@ import dev.gatelyst.core.config.GatewayConfig;
 import dev.gatelyst.core.review.RuleReviewer;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import tools.jackson.dataformat.yaml.YAMLMapper;
@@ -23,7 +20,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 /** Measures how good the advice is, on setups with known answers. */
 class AiScoreTest {
 
-  private static final int AT_ONCE = 5;
+  private static final int ATTEMPTS = 3;
+  private static final Duration PAUSE = Duration.ofSeconds(6);
+  private static final Duration ANSWER_TIMEOUT = Duration.ofMinutes(1);
 
   private final YAMLMapper yaml = new YAMLMapper();
 
@@ -45,28 +44,39 @@ class AiScoreTest {
   void score() throws Exception {
     String[] options = ("check cases " + System.getenv("GATELYST_AI_SCORE")).split(" ");
     AiSettings settings = AiSettings.from(Arguments.parse(options), System::getenv).orElseThrow();
-    List<Result> results = ask(new AiReviewer(settings));
-
-    long problems = results.stream().filter(result -> !result.item().expect().isEmpty()).count();
-    long found = results.stream().filter(Result::found).count();
-    int falseAlarms = results.stream().mapToInt(result -> result.falseAlarms().size()).sum();
-    results.forEach(System.out::println);
-    System.out.printf("SCORE %s: found %d of %d problems, %d false alarms in %d setups%n",
-        settings.model(), found, problems, falseAlarms, results.size());
+    AiReviewer reviewer = new AiReviewer(settings, ANSWER_TIMEOUT);
+    int problems = 0;
+    int found = 0;
+    int falseAlarms = 0;
+    int unanswered = 0;
+    for (Case item : cases()) {
+      Optional<List<Advice>> advice = ask(reviewer, config(item));
+      if (advice.isEmpty()) {
+        unanswered++;
+        System.out.println("NO ANSWER    " + item.name());
+        continue;
+      }
+      Result result = new Result(item, advice.get());
+      problems += item.expect().isEmpty() ? 0 : 1;
+      found += result.found() ? 1 : 0;
+      falseAlarms += result.falseAlarms().size();
+      System.out.println(result);
+    }
+    System.out.printf("SCORE %s: found %d of %d problems, %d false alarms, %d of %d setups without an answer%n",
+        settings.model(), found, problems, falseAlarms, unanswered, cases().size());
   }
 
-  private List<Result> ask(AiReviewer reviewer) throws Exception {
-    List<Callable<Result>> questions = new ArrayList<>();
-    for (Case item : cases()) {
-      questions.add(() -> new Result(item, reviewer.review(config(item), List.of())));
-    }
-    List<Result> results = new ArrayList<>();
-    try (ExecutorService executor = Executors.newFixedThreadPool(AT_ONCE)) {
-      for (Future<Result> answer : executor.invokeAll(questions)) {
-        results.add(answer.get());
+  /** Goes slowly and tries again, because free plans allow few requests and busy providers refuse some. */
+  private static Optional<List<Advice>> ask(AiReviewer reviewer, GatewayConfig config) throws InterruptedException {
+    for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
+      Thread.sleep(PAUSE.multipliedBy(attempt));
+      try {
+        return Optional.of(reviewer.review(config, List.of()));
+      } catch (AiUnavailableException e) {
+        System.out.println("  attempt " + attempt + ": " + e.getMessage());
       }
     }
-    return results;
+    return Optional.empty();
   }
 
   private List<Case> cases() throws IOException {

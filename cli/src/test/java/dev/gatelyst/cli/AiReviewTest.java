@@ -125,7 +125,7 @@ class AiReviewTest {
 
   @ParameterizedTest
   @CsvSource({"400, fixed format", "401, refused the key", "404, does not know this model", "429, no credit left",
-      "302, status 302", "500, status 500"})
+      "302, status 302", "500, status 500", "503, too busy"})
   void aFailingProviderDoesNotChangeTheResult(int failure, String message) throws IOException {
     status = failure;
     reply = "{\"error\":{\"message\":\"wrong key " + KEY + "\"}}";

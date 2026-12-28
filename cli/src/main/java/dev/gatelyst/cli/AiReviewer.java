@@ -135,6 +135,7 @@ final class AiReviewer {
       case 401, 403 -> "the provider refused the key (" + status + ")";
       case 404 -> "the provider does not know this model or address (404)";
       case 429 -> "too many requests, or no credit left (429)";
+      case 503, 529 -> "the provider is too busy right now (" + status + "). Try again later";
       default -> "the provider answered with status " + status;
     };
   }
