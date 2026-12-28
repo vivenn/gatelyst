@@ -5,8 +5,7 @@ routing, JWT authentication, rate limiting, circuit breaking, timeouts and acces
 is a gateway that also checks its own setup and tells you what is unsafe, with optional AI review using your own API
 key.
 
-**Early development.** Everything under "What works" works today. The AI review is new, and how good its advice is has
-not been measured yet.
+**Early development.** Everything under "What works" works today.
 
 ## What works
 
@@ -114,11 +113,17 @@ java -jar cli/target/gatelyst-cli.jar check gatelyst.yml --ai=anthropic
 | `--ai-url=...` | Another service with the same request format, such as Bifrost or Ollama. If the key is set, it is sent there |
 
 - **What is sent:** the settings of your routes, including the addresses of your services, and what the rules found.
-  Comments in the file and your login settings are not sent. Without `--ai`, nothing is sent.
+  Route ids, comments in the file and your login settings are not sent. Without `--ai`, nothing is sent.
 - **What it can do:** give advice. It cannot change your routes, hide what the rules found or change the exit code,
-  even if someone hides instructions for the AI in a route.
-- **What to expect:** advice can be wrong, or differ from one run to the next. If the AI does not answer, you still get
-  the result of the rules.
+  even if someone hides instructions for the AI in a path.
+- **What to expect:** advice can be wrong, or differ from one run to the next, so check a fix before you use it. If the
+  AI does not answer, you still get the result of the rules.
+
+**How good is it?** We test it on [30 made-up setups](cli/src/test/resources/ai-cases.yml) in which the fixed rules find
+nothing. On 29 December 2026, `gemini-3.5-flash-lite` found all 21 problems and raised one false alarm. That was a
+single run, and we had improved the instructions after seeing what the same setups showed us, so expect less on your
+own routes. In one case it found the right problem but suggested a fix that would have opened a database tool to
+everyone. The report now warns when advice could open a protected route. Other models have not been measured.
 
 ## Rate limits
 

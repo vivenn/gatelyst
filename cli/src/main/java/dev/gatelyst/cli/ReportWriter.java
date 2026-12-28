@@ -33,6 +33,9 @@ final class ReportWriter {
       out.printf("%nAI  route \"%s\"%n", printable(item.routeId()));
       out.printf("  %s%n", printable(item.problem()));
       out.printf("  Fix: %s%n", printable(item.fix()));
+      if (item.opensRoute()) {
+        out.println("  CAREFUL: this route needs a login today. PUBLIC would let anyone in.");
+      }
     }
   }
 

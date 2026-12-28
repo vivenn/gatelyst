@@ -37,10 +37,10 @@ class AiReviewTest {
   private static final String ROUTES = """
       # the old password was hunter2
       routes:
-        - {id: salaries, path: /salaries, upstream: 'https://hr.example.com', auth: PUBLIC, timeout: PT1S}
+        - {id: staff-pay, path: /salaries, upstream: 'https://hr.example.com', auth: PUBLIC, timeout: PT1S}
       """;
   private static final String ADVICE =
-      "{\"advice\":[{\"routeId\":\"salaries\",\"problem\":\"Anyone can read salaries.\",\"fix\":\"Use auth: JWT.\"}]}";
+      "{\"advice\":[{\"routeId\":\"route 1\",\"problem\":\"Anyone can read salaries.\",\"fix\":\"Use auth: JWT.\"}]}";
 
   @TempDir
   Path folder;
@@ -49,6 +49,7 @@ class AiReviewTest {
   private final ByteArrayOutputStream err = new ByteArrayOutputStream();
   private HttpServer server;
   private String key = KEY;
+  private String routes = ROUTES;
   private volatile int status = 200;
   private volatile String reply;
   private volatile String receivedPath;
@@ -74,7 +75,7 @@ class AiReviewTest {
 
     assertThat(check(provider)).isEqualTo(0);
 
-    assertThat(out.toString()).contains("GL007", "AI  route \"salaries\"", "Anyone can read salaries.", "Use auth: JWT.");
+    assertThat(out.toString()).contains("GL007", "AI  route \"staff-pay\"", "Anyone can read salaries.", "Use auth: JWT.");
     assertThat(receivedPath).isEqualTo(path);
     assertThat(receivedKey).isEqualTo(expectedKey);
     JsonNode request = json.readTree(receivedBody);
@@ -84,12 +85,12 @@ class AiReviewTest {
 
   @ParameterizedTest
   @EnumSource(AiProvider.class)
-  void sendsNoCommentsAndNeverShowsTheKey(AiProvider provider) throws IOException {
+  void sendsNoCommentsOrRouteNamesAndNeverShowsTheKey(AiProvider provider) throws IOException {
     reply = envelope(provider, ADVICE);
 
     check(provider);
 
-    assertThat(receivedBody).doesNotContain("hunter2", KEY);
+    assertThat(receivedBody).doesNotContain("hunter2", "staff-pay", KEY);
     assertThat(out.toString() + err).doesNotContain(KEY);
   }
 
@@ -104,18 +105,39 @@ class AiReviewTest {
   @Test
   void dropsAdviceItCannotUse() throws IOException {
     reply = envelope(AiProvider.OPENAI, """
-        {"advice":[{"routeId":"invented","problem":"a","fix":"b"},{"problem":"c","fix":"d"},null,
-        {"routeId":"salaries","fix":"e"}]}""");
+        {"advice":[{"routeId":"staff-pay","problem":"a","fix":"b"},{"problem":"c","fix":"d"},null,
+        {"routeId":"route 1","fix":"e"}]}""");
 
     check(AiProvider.OPENAI);
 
     assertThat(out.toString()).contains("The AI has nothing to add.");
   }
 
+  @ParameterizedTest
+  @CsvSource({"JWT, Change auth to PUBLIC or restrict it., true", "JWT, Make the route public., true",
+      "JWT, Lower the rate limit., false", "PUBLIC, Change auth from PUBLIC to JWT., false"})
+  void warnsWhenAdviceCouldOpenAProtectedRoute(String auth, String fix, boolean warns) throws IOException {
+    routes = ROUTES.replace("PUBLIC", auth);
+    reply = envelope(AiProvider.OPENAI, ADVICE.replace("Use auth: JWT.", fix));
+
+    check(AiProvider.OPENAI);
+
+    assertThat(out.toString().contains("CAREFUL")).isEqualTo(warns);
+  }
+
+  @Test
+  void showsTheUsersOwnRouteNames() throws IOException {
+    reply = envelope(AiProvider.OPENAI, ADVICE.replace("Anyone can", "Route 1 is open, unlike route 12: anyone can"));
+
+    check(AiProvider.OPENAI);
+
+    assertThat(out.toString()).contains("route \"staff-pay\" is open, unlike route 12: anyone can");
+  }
+
   @Test
   void adviceCannotFakeOutput() throws IOException {
     reply = envelope(AiProvider.OPENAI,
-        "{\"advice\":[{\"routeId\":\"salaries\",\"problem\":\"x\\n::error::y\\u001b[2K\",\"fix\":\"z\"}]}");
+        "{\"advice\":[{\"routeId\":\"route 1\",\"problem\":\"x\\n::error::y\\u001b[2K\",\"fix\":\"z\"}]}");
 
     check(AiProvider.OPENAI);
 
@@ -177,7 +199,7 @@ class AiReviewTest {
     var settings = new AiSettings(AiProvider.OPENAI, URI.create(url()), "test-model", KEY);
     var reviewer = new AiReviewer(settings, Duration.ofMillis(200));
 
-    assertThatThrownBy(() -> reviewer.review(new ConfigParser().parse(ROUTES), List.of()))
+    assertThatThrownBy(() -> reviewer.review(new ConfigParser().parse(ROUTES)))
         .isInstanceOf(AiUnavailableException.class).hasMessageContaining("no answer within");
   }
 
@@ -253,6 +275,6 @@ class AiReviewTest {
   }
 
   private String file() throws IOException {
-    return Files.writeString(folder.resolve("routes.yml"), ROUTES).toString();
+    return Files.writeString(folder.resolve("routes.yml"), routes).toString();
   }
 }

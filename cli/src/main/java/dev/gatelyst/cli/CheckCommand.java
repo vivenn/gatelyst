@@ -39,7 +39,7 @@ final class CheckCommand {
       GatewayConfig config = new ConfigParser().parse(Files.readString(Path.of(arguments.file())));
       List<Finding> findings = RuleReviewer.withStandardRules().review(config);
       new ReportWriter(out).write(arguments.file(), findings);
-      ai.ifPresent(settings -> advise(settings, config, findings));
+      ai.ifPresent(settings -> advise(settings, config));
       return findings.stream().anyMatch(arguments.failOn()::includes) ? UNSAFE : OK;
     } catch (UsageException e) {
       err.println(e.getMessage());
@@ -55,10 +55,10 @@ final class CheckCommand {
   }
 
   /** Advice is an extra: without it, the result of the rules still stands. */
-  private void advise(AiSettings settings, GatewayConfig config, List<Finding> findings) {
+  private void advise(AiSettings settings, GatewayConfig config) {
     err.println("Sending the routes to " + ReportWriter.printable(settings.toString()));
     try {
-      new ReportWriter(out).writeAdvice(new AiReviewer(settings).review(config, findings));
+      new ReportWriter(out).writeAdvice(new AiReviewer(settings).review(config));
     } catch (AiUnavailableException e) {
       err.println("No advice from the AI: " + ReportWriter.printable(e.getMessage()));
     }

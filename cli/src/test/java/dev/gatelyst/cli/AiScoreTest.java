@@ -71,7 +71,7 @@ class AiScoreTest {
     for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
       Thread.sleep(PAUSE.multipliedBy(attempt));
       try {
-        return Optional.of(reviewer.review(config, List.of()));
+        return Optional.of(reviewer.review(config));
       } catch (AiUnavailableException e) {
         System.out.println("  attempt " + attempt + ": " + e.getMessage());
       }
