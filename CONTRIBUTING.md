@@ -37,7 +37,7 @@ access or accounts, apart from Maven downloading libraries the first time.
 |---|---|
 | `core/.../config` | The configuration format. No Spring in `core` |
 | `core/.../review` | The rules that find unsafe routes |
-| `cli` | The `check` command |
+| `cli` | The `check` command and the AI review |
 | `gateway/.../config` | Settings, and loading the routes file |
 | `gateway/.../routing` | Turning the configuration into live routes |
 | `gateway/.../security` | Login checks and client addresses |
@@ -54,6 +54,16 @@ access or accounts, apart from Maven downloading libraries the first time.
 
 A rule must not use the network, and it should stay silent when it is not sure. People stop reading reports that
 are often wrong.
+
+## Measure the AI review
+
+`cli/src/test/resources/ai-cases.yml` has 30 setups with known answers. After you change the instructions in
+`AiReviewer`, compare the score before and after. This makes 30 calls that your provider bills to you, so it only runs
+when you set the options to test with:
+
+```sh
+GATELYST_AI_SCORE="--ai=anthropic" mvn test -pl cli -am -Dtest=AiScoreTest -Dsurefire.failIfNoSpecifiedTests=false
+```
 
 ## Rules for code
 
