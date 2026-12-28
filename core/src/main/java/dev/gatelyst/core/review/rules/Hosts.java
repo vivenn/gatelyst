@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** Says where an upstream lives, from its address alone. It never asks DNS. */
-final class Hosts {
+public final class Hosts {
 
   private static final Set<String> METADATA_NAMES = Set.of("metadata", "metadata.google.internal",
       "instance-data", "instance-data.ec2.internal");
@@ -38,7 +38,7 @@ final class Hosts {
   }
 
   /** Names without a dot only work inside a private network, such as Docker or Kubernetes. */
-  static boolean isPrivateNetwork(URI upstream) {
+  public static boolean isPrivateNetwork(URI upstream) {
     String name = name(upstream);
     return address(name).map(Hosts::isPrivate)
         .orElseGet(() -> !name.contains(".") || PRIVATE_ENDINGS.stream().anyMatch(name::endsWith));

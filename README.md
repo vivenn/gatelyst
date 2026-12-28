@@ -5,7 +5,8 @@ routing, JWT authentication, rate limiting, circuit breaking, timeouts and acces
 is a gateway that also checks its own setup and tells you what is unsafe, with optional AI review using your own API
 key.
 
-**Early development.** Everything under "What works" works today. The AI review is not built yet.
+**Early development.** Everything under "What works" works today. The AI review is new, and how good its advice is has
+not been measured yet.
 
 ## What works
 
@@ -13,6 +14,7 @@ key.
 - Checks JWTs against your login provider's public keys, and drops withdrawn keys within about five minutes
 - Refuses a route that does not say who may call it, or how long to wait
 - Checks your routes for ten unsafe settings, on your machine or in a build
+- Asks an AI provider of your choice for more advice about your routes, if you want
 - Applies route changes without a restart, and keeps the old routes if the new file is wrong
 - Limits how often each user or address may call a route, also across several copies of the gateway with Redis
 - Stops calling a service that is down, and tries it again after a pause
@@ -63,7 +65,8 @@ machines that small, set `gatelyst.warm-up` to `20s` or more.
 
 ## Check your routes
 
-This command finds unsafe settings and says how to fix them. It needs no network and sends nothing anywhere:
+This command finds unsafe settings and says how to fix them. It sends nothing anywhere, unless you ask for the AI
+review below:
 
 ```sh
 java -jar cli/target/gatelyst-cli.jar check gatelyst.yml
@@ -92,6 +95,30 @@ The exit code is 0 when all is well, 1 when something of high urgency was found,
 checked, so it works in build scripts. Choose another level with `--fail-on=medium`, `low` or `never`.
 
 The rules only know the routes file. They cannot tell whether a path that sounds harmless shows private data.
+
+### Ask an AI as well
+
+An AI can notice what fixed rules cannot, such as a public path whose name suggests private data. You bring your own
+API key, and your provider bills you for each review:
+
+```sh
+export ANTHROPIC_API_KEY=...
+java -jar cli/target/gatelyst-cli.jar check gatelyst.yml --ai=anthropic
+```
+
+| Option | Meaning |
+|---|---|
+| `--ai=anthropic` | Uses `ANTHROPIC_API_KEY`, and the model `claude-opus-5-6` unless you choose another |
+| `--ai=openai` | Uses `OPENAI_API_KEY`. Needs `--ai-model` |
+| `--ai-model=...` | The model to ask |
+| `--ai-url=...` | Another service with the same request format, such as Bifrost or Ollama. If the key is set, it is sent there |
+
+- **What is sent:** the settings of your routes, including the addresses of your services, and what the rules found.
+  Comments in the file and your login settings are not sent. Without `--ai`, nothing is sent.
+- **What it can do:** give advice. It cannot change your routes, hide what the rules found or change the exit code,
+  even if someone hides instructions for the AI in a route.
+- **What to expect:** advice can be wrong, or differ from one run to the next. If the AI does not answer, you still get
+  the result of the rules.
 
 ## Rate limits
 

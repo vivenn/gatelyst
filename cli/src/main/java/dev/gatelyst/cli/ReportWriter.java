@@ -26,6 +26,16 @@ final class ReportWriter {
     out.println(printable(file) + ": " + (findings.isEmpty() ? "nothing unsafe found" : summary(findings)));
   }
 
+  void writeAdvice(List<Advice> advice) {
+    out.println();
+    out.println(advice.isEmpty() ? "The AI has nothing to add." : "Advice from the AI. It can be wrong, so check it:");
+    for (Advice item : advice) {
+      out.printf("%nAI  route \"%s\"%n", printable(item.routeId()));
+      out.printf("  %s%n", printable(item.problem()));
+      out.printf("  Fix: %s%n", printable(item.fix()));
+    }
+  }
+
   private static String summary(List<Finding> findings) {
     return Arrays.stream(Severity.values())
         .map(severity -> findings.stream().filter(finding -> finding.severity() == severity).count()

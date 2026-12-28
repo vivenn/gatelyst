@@ -68,7 +68,7 @@ class CheckCommandTest {
   }
 
   private int run(String... args) {
-    return new CheckCommand(new PrintStream(out), new PrintStream(err)).run(args);
+    return new CheckCommand(new PrintStream(out), new PrintStream(err), name -> null).run(args);
   }
 
   private String file(String text) throws IOException {

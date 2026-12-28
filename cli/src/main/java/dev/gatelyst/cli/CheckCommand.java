@@ -1,6 +1,7 @@
 package dev.gatelyst.cli;
 
 import dev.gatelyst.core.config.ConfigParser;
+import dev.gatelyst.core.config.GatewayConfig;
 import dev.gatelyst.core.config.InvalidConfigException;
 import dev.gatelyst.core.review.Finding;
 import dev.gatelyst.core.review.RuleReviewer;
@@ -11,6 +12,8 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /** Reads a routes file, prints what is unsafe, and tells scripts through the exit code whether to stop. */
 final class CheckCommand {
@@ -21,17 +24,22 @@ final class CheckCommand {
 
   private final PrintStream out;
   private final PrintStream err;
+  private final UnaryOperator<String> environment;
 
-  CheckCommand(PrintStream out, PrintStream err) {
+  CheckCommand(PrintStream out, PrintStream err, UnaryOperator<String> environment) {
     this.out = out;
     this.err = err;
+    this.environment = environment;
   }
 
   int run(String... args) {
     try {
       Arguments arguments = Arguments.parse(args);
-      List<Finding> findings = review(arguments.file());
+      Optional<AiSettings> ai = AiSettings.from(arguments, environment);
+      GatewayConfig config = new ConfigParser().parse(Files.readString(Path.of(arguments.file())));
+      List<Finding> findings = RuleReviewer.withStandardRules().review(config);
       new ReportWriter(out).write(arguments.file(), findings);
+      ai.ifPresent(settings -> advise(settings, config, findings));
       return findings.stream().anyMatch(arguments.failOn()::includes) ? UNSAFE : OK;
     } catch (UsageException e) {
       err.println(e.getMessage());
@@ -46,7 +54,13 @@ final class CheckCommand {
     return CANNOT_CHECK;
   }
 
-  private static List<Finding> review(String file) throws IOException {
-    return RuleReviewer.withStandardRules().review(new ConfigParser().parse(Files.readString(Path.of(file))));
+  /** Advice is an extra: without it, the result of the rules still stands. */
+  private void advise(AiSettings settings, GatewayConfig config, List<Finding> findings) {
+    err.println("Sending the routes to " + ReportWriter.printable(settings.toString()));
+    try {
+      new ReportWriter(out).writeAdvice(new AiReviewer(settings).review(config, findings));
+    } catch (AiUnavailableException e) {
+      err.println("No advice from the AI: " + ReportWriter.printable(e.getMessage()));
+    }
   }
 }
