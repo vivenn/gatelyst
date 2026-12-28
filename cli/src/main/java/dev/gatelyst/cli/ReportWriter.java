@@ -34,7 +34,7 @@ final class ReportWriter {
       out.printf("  %s%n", printable(item.problem()));
       out.printf("  Fix: %s%n", printable(item.fix()));
       if (item.opensRoute()) {
-        out.println("  CAREFUL: this route needs a login today. PUBLIC would let anyone in.");
+        out.println("  CAREFUL: this change could let more people in. Check who may call each route afterwards.");
       }
     }
   }

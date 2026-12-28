@@ -65,7 +65,10 @@ final class AiReviewer {
           "type": "object", "additionalProperties": false, "required": ["routeId", "problem", "fix"], "properties": {
             "routeId": {"type": "string"}, "problem": {"type": "string"}, "fix": {"type": "string"}}}}}}""";
   private static final Pattern ROUTE_NUMBER = Pattern.compile("(?i)\\broute \\d+\\b");
-  private static final Pattern MENTIONS_PUBLIC = Pattern.compile("(?i)\\bpublic\\b");
+  private static final Pattern CLOSES_ROUTE = Pattern.compile("(?i)\\b(from )?public to jwt\\b");
+  /** Words for letting people in, taking the login away, or changing which route comes first. */
+  private static final Pattern MAY_OPEN_ROUTE = Pattern.compile("(?i)\\b(public|open|anyone|everyone|anonymous\\w*"
+      + "|unauthenticated|without|none|remove|disable|drop|skip|turn off|move|reorder|order|swap|above|before|first)\\b");
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
   private static final Duration ANSWER_TIMEOUT = Duration.ofMinutes(3);
   private static final long MAX_ANSWER_BYTES = 1_000_000;
@@ -105,7 +108,8 @@ final class AiReviewer {
 
   private static Advice toAdvice(Suggestion answer, Map<String, Route> realRoutes) {
     Route route = realRoutes.get(answer.routeId());
-    boolean opensRoute = route.auth() == Auth.JWT && MENTIONS_PUBLIC.matcher(answer.fix()).find();
+    boolean opensRoute = realRoutes.values().stream().anyMatch(any -> any.auth() == Auth.JWT)
+        && MAY_OPEN_ROUTE.matcher(CLOSES_ROUTE.matcher(answer.fix()).replaceAll("")).find();
     return new Advice(route.id(), withRealIds(answer.problem(), realRoutes), withRealIds(answer.fix(), realRoutes),
         opensRoute);
   }

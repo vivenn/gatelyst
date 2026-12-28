@@ -115,9 +115,14 @@ class AiReviewTest {
 
   @ParameterizedTest
   @CsvSource({"JWT, Change auth to PUBLIC or restrict it., true", "JWT, Make the route public., true",
-      "JWT, Lower the rate limit., false", "PUBLIC, Change auth from PUBLIC to JWT., false"})
+      "JWT, Remove the login from this route., true", "JWT, Turn off authentication., true",
+      "JWT, Set auth to none., true", "JWT, Allow anonymous access., true", "JWT, Let everyone call it., true",
+      "PUBLIC, Make /account public too., true", "PUBLIC, Move this route above the others., true",
+      "JWT, Lower the rate limit., false", "JWT, Use the production service., false",
+      "PUBLIC, Change auth from PUBLIC to JWT., false", "PUBLIC, Change the auth setting to JWT., false"})
   void warnsWhenAdviceCouldOpenAProtectedRoute(String auth, String fix, boolean warns) throws IOException {
-    routes = ROUTES.replace("PUBLIC", auth);
+    routes = ROUTES.replace("PUBLIC", auth)
+        + "  - {id: account, path: /account, upstream: 'https://a.example.com', auth: JWT, timeout: PT1S}\n";
     reply = envelope(AiProvider.OPENAI, ADVICE.replace("Use auth: JWT.", fix));
 
     check(AiProvider.OPENAI);

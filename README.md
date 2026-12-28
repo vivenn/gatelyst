@@ -123,7 +123,8 @@ java -jar cli/target/gatelyst-cli.jar check gatelyst.yml --ai=anthropic
 nothing. On 29 December 2026, `gemini-3.5-flash-lite` found all 21 problems and raised one false alarm. That was a
 single run, and we had improved the instructions after seeing what the same setups showed us, so expect less on your
 own routes. In one case it found the right problem but suggested a fix that would have opened a database tool to
-everyone. The report now warns when advice could open a protected route. Other models have not been measured.
+everyone. The report now adds a warning when a fix sounds as if it could let more
+people in, but it can miss one. Other models have not been measured.
 
 ## Rate limits
 
