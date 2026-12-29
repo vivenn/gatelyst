@@ -28,6 +28,9 @@ class AccessLogFilter implements WebFilter {
 
   private static final Logger LOG = LoggerFactory.getLogger(RequestLog.LOGGER);
   private static final int CLIENT_CLOSED_REQUEST = 499;
+  /** Clients choose these, and must not be able to fill the disk or Redis with them. */
+  private static final int MAX_PATH = 500;
+  private static final int MAX_METHOD = 20;
 
   private final ClientAddressResolver addresses;
   private final RequestMetrics metrics;
@@ -59,12 +62,19 @@ class AccessLogFilter implements WebFilter {
     metrics.record(routeId, request.getMethod().name(), status, duration);
     LOG.atInfo()
         .addKeyValue("client", addresses.clientAddress(request))
-        .addKeyValue("method", request.getMethod().name())
-        .addKeyValue("path", request.getPath().value())
+        .addKeyValue("method", shortened(request.getMethod().name(), MAX_METHOD))
+        .addKeyValue("path", shortened(request.getPath().value(), MAX_PATH))
         .addKeyValue("route", routeId)
         .addKeyValue("status", status)
         .addKeyValue("ms", duration.toMillis())
         .log("request");
+  }
+
+  /** Leaves out the middle, because the end of a path often says the most. */
+  private static String shortened(String text, int maxLength) {
+    int half = maxLength / 2;
+    return text.length() <= maxLength ? text
+        : text.substring(0, half) + "..." + text.substring(text.length() - half);
   }
 
   private static int status(ServerWebExchange exchange, SignalType signal) {

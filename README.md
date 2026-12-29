@@ -275,7 +275,7 @@ Set these as arguments, or as environment variables such as `GATELYST_JWT_ISSUER
 | `gatelyst.trusted-proxies` | none | Address ranges of your load balancers, such as `10.0.0.0/8` |
 | `gatelyst.redis-uri` | none | Redis that shares rate limits between copies, such as `redis://redis:6379` |
 | `gatelyst.log-redis-uri` | none | Redis that also stores the request log, for [reports](#several-gateways-one-report) |
-| `gatelyst.log-redis-max-lines` | `250000` | How many requests Redis keeps, about 430 MB for each million |
+| `gatelyst.log-redis-max-lines` | `250000` | How many requests Redis keeps. A million need about 430 MB, or 1.1 GB if clients send very long paths |
 | `gatelyst.circuit-breaker-pause` | `10s` | How long to leave a failing service alone |
 | `gatelyst.warm-up` | `5s` | How long to practise before reporting ready. `0s` turns it off |
 
