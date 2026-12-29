@@ -74,11 +74,11 @@ class MetricsTest extends GatewayTestSupport {
   @Test
   void countsHowOftenAnUpstreamWasPaused() {
     for (int i = 0; i < 20; i++) {
-      get("/down");
+      get("/paused");
     }
 
     await().untilAsserted(() -> assertThat(metrics().lines())
-        .anyMatch(line -> line.matches("gatelyst_circuit_breaker_opened_total\\{route=\"down\"} [1-9].*")));
+        .anyMatch(line -> line.matches("gatelyst_circuit_breaker_opened_total\\{route=\"paused\"} [1-9].*")));
   }
 
   private void awaitMetric(String... parts) {

@@ -51,6 +51,7 @@ abstract class GatewayTestSupport {
           - {id: slow, path: /slow, upstream: "%1$s", auth: PUBLIC, timeout: PT0.3S}
           - {id: private, path: /private/**, upstream: "%1$s", auth: JWT, timeout: PT1S}
           - {id: down, path: /down, upstream: "http://127.0.0.1:1", auth: PUBLIC, timeout: PT1S}
+          - {id: paused, path: /paused, upstream: "http://127.0.0.1:1", auth: PUBLIC, timeout: PT1S}
           - {id: status, path: /status, upstream: "%1$s", auth: PUBLIC, timeout: PT1S}
           - {id: upload, path: /upload, upstream: "%1$s", auth: PUBLIC, timeout: PT1S}
           - {id: impatient, path: /impatient, upstream: "%1$s", auth: PUBLIC, timeout: PT1S}
