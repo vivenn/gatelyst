@@ -10,6 +10,7 @@ tests:
       - {series: 'gatelyst_config_valid{instance="a"}', values: '1x80'}
       - {series: 'gatelyst_redis_up{instance="a"}', values: '1x80'}
       - {series: 'gatelyst_login_keys_failures_total{instance="a"}', values: '0x80'}
+      - {series: 'gatelyst_log_lines_dropped_total{instance="a"}', values: '0x80'}
       - {series: 'gatelyst_circuit_breaker_opened_total{route="orders"}', values: '0x80'}
       - {series: 'gatelyst_requests_seconds_count{route="orders", status="200"}', values: '0+1500x80'}
       - {series: 'gatelyst_requests_seconds_count{route="orders", status="502"}', values: '0+15x80'}
@@ -23,6 +24,7 @@ tests:
       - {eval_time: 18m, alertname: GatelystConfigRefused}
       - {eval_time: 18m, alertname: GatelystRedisDown}
       - {eval_time: 18m, alertname: GatelystLoginKeysFailing}
+      - {eval_time: 18m, alertname: GatelystLogIncomplete}
 
   - name: each problem raises its alert
     interval: 15s
@@ -31,6 +33,7 @@ tests:
       - {series: 'gatelyst_config_valid{instance="a"}', values: '0x80'}
       - {series: 'gatelyst_redis_up{instance="a"}', values: '0x80'}
       - {series: 'gatelyst_login_keys_failures_total{instance="a"}', values: '0+1x80'}
+      - {series: 'gatelyst_log_lines_dropped_total{instance="a"}', values: '0+1x80'}
       - {series: 'gatelyst_circuit_breaker_opened_total{route="orders"}', values: '0+1x80'}
       - {series: 'gatelyst_requests_seconds_count{route="orders", status="200"}', values: '0+75x80'}
       - {series: 'gatelyst_requests_seconds_count{route="orders", status="502"}', values: '0+75x80'}
@@ -48,3 +51,4 @@ tests:
           - {labels: '{alertname="GatelystConfigRefused"}', value: 1}
           - {labels: '{alertname="GatelystRedisDown"}', value: 1}
           - {labels: '{alertname="GatelystLoginKeysFailing"}', value: 1}
+          - {labels: '{alertname="GatelystLogIncomplete"}', value: 1}

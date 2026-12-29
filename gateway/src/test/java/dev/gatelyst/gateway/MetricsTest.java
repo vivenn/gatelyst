@@ -42,6 +42,11 @@ class MetricsTest extends GatewayTestSupport {
   }
 
   @Test
+  void showsWhetherLogLinesWereLost() {
+    awaitMetric("gatelyst_log_lines_dropped_total 0.0");
+  }
+
+  @Test
   void showsThatTheRoutesFileWasRefused() {
     awaitMetric("gatelyst_config_valid 1.0");
 

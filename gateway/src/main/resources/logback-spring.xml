@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Spring Boot's usual console log, written by its own thread. -->
+<configuration>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+  <include resource="org/springframework/boot/logging/logback/structured-console-appender.xml"/>
+  <appender name="NON_BLOCKING" class="dev.gatelyst.gateway.observability.NonBlockingLog">
+    <appender-ref ref="CONSOLE"/>
+  </appender>
+  <root level="INFO">
+    <appender-ref ref="NON_BLOCKING"/>
+  </root>
+</configuration>

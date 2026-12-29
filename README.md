@@ -18,7 +18,7 @@ key.
 - Limits how often each user or address may call a route, also across several copies of the gateway with Redis
 - Stops calling a service that is down, and tries it again after a pause
 - Cuts off slow services, and answers every error in the same JSON format
-- Writes one JSON log line per request, with a trace id
+- Writes one JSON log line per request, with a trace id, without making the request wait for it
 - Offers Prometheus metrics, OpenTelemetry traces, a Grafana dashboard and ready-made alerts
 - Passes the real client address to your services and drops faked ones
 - Blocks paths like `/public/../private` that could slip past a login check
@@ -152,6 +152,11 @@ metrics, there are:
 | `gatelyst_config_valid` | 0 when the new routes file was refused and the old routes are still in use |
 | `gatelyst_redis_up` | 0 when Redis does not answer and rate limits are not shared |
 | `gatelyst_login_keys_failures_total` | Failed attempts to fetch your login provider's keys |
+| `gatelyst_log_lines_dropped_total` | Log lines lost because the log output was too slow |
+
+**Logs.** The gateway writes JSON lines to the console. A separate thread writes them, so a slow disk or log system does
+not hold up requests. About 8,000 lines can wait in memory. After that, new lines are dropped and counted. Lines that
+are still waiting are lost if the gateway crashes.
 
 **Traces.** Every log line has a trace id. To send traces to an OpenTelemetry collector, set
 `management.tracing.export.enabled=true` and

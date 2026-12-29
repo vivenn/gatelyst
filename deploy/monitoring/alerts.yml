@@ -53,3 +53,9 @@ groups:
         labels: {severity: critical}
         annotations:
           summary: "{{ $labels.instance }} cannot fetch the login keys. Logins stop working after about an hour"
+
+      - alert: GatelystLogIncomplete
+        expr: increase(gatelyst_log_lines_dropped_total[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} loses log lines, because its log output is too slow"
