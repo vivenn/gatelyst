@@ -202,7 +202,7 @@ class AiReviewTest {
     server.removeContext("/");
     server.createContext("/", exchange -> { });
     var settings = new AiSettings(AiProvider.OPENAI, URI.create(url()), "test-model", KEY);
-    var reviewer = new AiReviewer(settings, Duration.ofMillis(200));
+    var reviewer = new AiReviewer(new AiClient(settings, Duration.ofMillis(200)));
 
     assertThatThrownBy(() -> reviewer.review(new ConfigParser().parse(ROUTES)))
         .isInstanceOf(AiUnavailableException.class).hasMessageContaining("no answer within");

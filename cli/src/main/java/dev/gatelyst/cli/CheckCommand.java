@@ -35,7 +35,7 @@ final class CheckCommand {
   int run(String... args) {
     try {
       Arguments arguments = Arguments.parse(args);
-      Optional<AiSettings> ai = AiSettings.from(arguments, environment);
+      Optional<AiSettings> ai = AiSettings.from(arguments.ai(), arguments.aiUrl(), arguments.aiModel(), environment);
       GatewayConfig config = new ConfigParser().parse(Files.readString(Path.of(arguments.file())));
       List<Finding> findings = RuleReviewer.withStandardRules().review(config);
       new ReportWriter(out).write(arguments.file(), findings);
@@ -58,7 +58,7 @@ final class CheckCommand {
   private void advise(AiSettings settings, GatewayConfig config) {
     err.println("Sending the routes to " + ReportWriter.printable(settings.toString()));
     try {
-      new ReportWriter(out).writeAdvice(new AiReviewer(settings).review(config));
+      new ReportWriter(out).writeAdvice(new AiReviewer(new AiClient(settings)).review(config));
     } catch (AiUnavailableException e) {
       err.println("No advice from the AI: " + ReportWriter.printable(e.getMessage()));
     }

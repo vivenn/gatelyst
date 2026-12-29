@@ -14,18 +14,18 @@ import java.util.function.UnaryOperator;
 record AiSettings(AiProvider provider, URI url, String model, String key) {
 
   /** Empty when the user did not ask for the AI. */
-  static Optional<AiSettings> from(Arguments arguments, UnaryOperator<String> environment) {
-    if (arguments.ai() == null) {
-      if (arguments.aiUrl() != null || arguments.aiModel() != null) {
+  static Optional<AiSettings> from(String name, String url, String model, UnaryOperator<String> environment) {
+    if (name == null) {
+      if (url != null || model != null) {
         throw new UsageException("--ai-url and --ai-model need --ai");
       }
       return Optional.empty();
     }
-    AiProvider provider = provider(arguments.ai());
+    AiProvider provider = provider(name);
     return Optional.of(new AiSettings(provider,
-        url(arguments.aiUrl() == null ? provider.defaultUrl : arguments.aiUrl()),
-        model(arguments.aiModel(), provider),
-        key(environment.apply(provider.keyVariable), provider, arguments.aiUrl() != null)));
+        url(url == null ? provider.defaultUrl : url),
+        model(model, provider),
+        key(environment.apply(provider.keyVariable), provider, url != null)));
   }
 
   private static AiProvider provider(String name) {

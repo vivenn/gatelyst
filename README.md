@@ -218,6 +218,31 @@ anyone.
   `otp` or `mfa`.
 - **How good are the limits?** We chose them by judgement and tested them with made-up traffic, not with real attacks.
 
+### Let an AI explain the report
+
+With your own API key, an AI writes a short summary and possible improvements at the top of the page:
+
+```sh
+export ANTHROPIC_API_KEY=...
+java -jar cli/target/gatelyst-cli.jar report reports gateway.log --period=week --ai=anthropic
+```
+
+The options are the same as for [your routes](#ask-an-ai-as-well).
+
+- **What is sent:** one request with the calculated numbers. Addresses and route names are replaced by "client 1" and
+  "route 1", and the log itself is never sent.
+- **What the AI does not decide:** it calculates nothing and does not judge attacks. The numbers and the security part
+  come from fixed rules.
+- **Made-up numbers:** the page points out every number that the AI was not given. It cannot notice a real number in the
+  wrong place, so compare with the tables. The suggested improvements are not checked, because they can contain new
+  values.
+- **If the AI does not answer,** you still get the report without the summary.
+
+**How good is it?** On 29 December 2026 we gave `gemini-3.5-flash-lite` four made-up situations, twice each. It described
+the failing service and the password guessing both times, raised no false alarm about a quiet day or forgotten passwords,
+and made up no numbers. It missed a slower service in one of two answers. We had improved the instructions on the same
+situations, so expect less on your own traffic. Other models have not been measured.
+
 ## Settings
 
 Set these as arguments, or as environment variables such as `GATELYST_JWT_ISSUER`.

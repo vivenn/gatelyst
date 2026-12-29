@@ -78,11 +78,18 @@ public record Traffic(String dates, String zone, int days, int daysWithData, Lis
     return requests;
   }
 
-  long requests() {
+  public long requests() {
     return requestsPerColumn.stream().mapToLong(Long::longValue).sum();
   }
 
-  long failed() {
+  /** Failed requests, one number for each column. */
+  List<Long> failures() {
+    return IntStream.range(0, columns.size())
+        .mapToObj(column -> routes.values().stream().mapToLong(route -> route.failures().get(column)).sum())
+        .toList();
+  }
+
+  public long failed() {
     return routes.values().stream().mapToLong(RouteSummary::failed).sum();
   }
 }

@@ -5,27 +5,14 @@ import dev.gatelyst.core.config.GatewayConfig;
 import dev.gatelyst.core.config.Route;
 import dev.gatelyst.core.review.Finding;
 import dev.gatelyst.core.review.RuleReviewer;
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpResponse.BodyHandlers;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Asks the user's own AI provider for problems that fixed rules cannot see. */
@@ -69,21 +56,12 @@ final class AiReviewer {
   /** Words for letting people in, taking the login away, or changing which route comes first. */
   private static final Pattern MAY_OPEN_ROUTE = Pattern.compile("(?i)\\b(public|open|anyone|everyone|anonymous\\w*"
       + "|unauthenticated|without|none|remove|disable|drop|skip|turn off|move|reorder|order|swap|above|before|first)\\b");
-  private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-  private static final Duration ANSWER_TIMEOUT = Duration.ofMinutes(3);
-  private static final long MAX_ANSWER_BYTES = 1_000_000;
 
   private final JsonMapper json = new JsonMapper();
-  private final AiSettings settings;
-  private final Duration answerTimeout;
+  private final AiClient client;
 
-  AiReviewer(AiSettings settings) {
-    this(settings, ANSWER_TIMEOUT);
-  }
-
-  AiReviewer(AiSettings settings, Duration answerTimeout) {
-    this.settings = settings;
-    this.answerTimeout = answerTimeout;
+  AiReviewer(AiClient client) {
+    this.client = client;
   }
 
   /**
@@ -100,9 +78,13 @@ final class AiReviewer {
     }
     List<Finding> findings = RuleReviewer.withStandardRules().review(new GatewayConfig(numbered));
     String input = json.writeValueAsString(Map.of("routes", numbered, "alreadyReported", findings));
-    return read(send(input)).advice().stream()
-        .filter(answer -> isUsable(answer, realRoutes.keySet()))
-        .map(answer -> toAdvice(answer, realRoutes))
+    Answer answer = client.ask(INSTRUCTIONS, SCHEMA, input, Answer.class);
+    if (answer.advice() == null) {
+      throw new AiUnavailableException("the answer was empty");
+    }
+    return answer.advice().stream()
+        .filter(suggestion -> isUsable(suggestion, realRoutes.keySet()))
+        .map(suggestion -> toAdvice(suggestion, realRoutes))
         .toList();
   }
 
@@ -124,65 +106,6 @@ final class AiReviewer {
   /** Models sometimes invent routes. */
   private static boolean isUsable(Suggestion answer, Set<String> ids) {
     return answer != null && ids.contains(answer.routeId()) && answer.problem() != null && answer.fix() != null;
-  }
-
-  private Answer read(String response) {
-    try {
-      JsonNode envelope = json.readTree(response);
-      Answer answer = json.readValue(settings.provider().answer(envelope), Answer.class);
-      if (answer != null && answer.advice() != null) {
-        return answer;
-      }
-    } catch (JacksonException e) {
-      throw new AiUnavailableException("the answer was not in the expected format", e);
-    }
-    throw new AiUnavailableException("the answer was empty");
-  }
-
-  private String send(String input) {
-    AiProvider provider = settings.provider();
-    HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(settings.url() + provider.path))
-        .header("Content-Type", "application/json")
-        .POST(HttpRequest.BodyPublishers.ofString(
-            json.writeValueAsString(provider.request(settings.model(), INSTRUCTIONS, input, json.readTree(SCHEMA)))));
-    provider.headers(settings.key()).forEach(request::header);
-
-    HttpResponse<String> response = exchange(request.build());
-    if (response.statusCode() != 200) {
-      throw new AiUnavailableException(explain(response.statusCode()));
-    }
-    return response.body();
-  }
-
-  private HttpResponse<String> exchange(HttpRequest request) {
-    HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
-    CompletableFuture<HttpResponse<String>> response =
-        client.sendAsync(request, BodyHandlers.limiting(BodyHandlers.ofString(), MAX_ANSWER_BYTES));
-    try {
-      return response.get(answerTimeout.toMillis(), TimeUnit.MILLISECONDS);
-    } catch (TimeoutException e) {
-      throw new AiUnavailableException("no answer within " + answerTimeout.toSeconds() + " seconds", e);
-    } catch (ExecutionException e) {
-      String reason = e.getCause() instanceof IOException ? "the connection failed" : "the request failed";
-      throw new AiUnavailableException(reason + " (" + e.getCause().getClass().getSimpleName() + ")", e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new AiUnavailableException("interrupted", e);
-    } finally {
-      client.shutdownNow();
-    }
-  }
-
-  /** The provider's own message is left out, because some repeat part of the key. */
-  private static String explain(int status) {
-    return switch (status) {
-      case 400 -> "the provider refused the request (400). The model may not support answers in a fixed format";
-      case 401, 403 -> "the provider refused the key (" + status + ")";
-      case 404 -> "the provider does not know this model or address (404)";
-      case 429 -> "too many requests, or no credit left (429)";
-      case 503, 529 -> "the provider is too busy right now (" + status + "). Try again later";
-      default -> "the provider answered with status " + status;
-    };
   }
 
   private record Answer(List<Suggestion> advice) {}

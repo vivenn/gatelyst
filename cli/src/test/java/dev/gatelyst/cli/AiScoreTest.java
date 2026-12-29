@@ -43,8 +43,9 @@ class AiScoreTest {
   @EnabledIfEnvironmentVariable(named = "GATELYST_AI_SCORE", matches = ".+")
   void score() throws Exception {
     String[] options = ("check cases " + System.getenv("GATELYST_AI_SCORE")).split(" ");
-    AiSettings settings = AiSettings.from(Arguments.parse(options), System::getenv).orElseThrow();
-    AiReviewer reviewer = new AiReviewer(settings, ANSWER_TIMEOUT);
+    Arguments arguments = Arguments.parse(options);
+    AiSettings settings = AiSettings.from(arguments.ai(), arguments.aiUrl(), arguments.aiModel(), System::getenv).orElseThrow();
+    AiReviewer reviewer = new AiReviewer(new AiClient(settings, ANSWER_TIMEOUT));
     int problems = 0;
     int found = 0;
     int falseAlarms = 0;

@@ -8,7 +8,7 @@ public final class GatelystCli {
   public static void main(String[] args) {
     boolean report = args.length > 0 && args[0].equals("report");
     System.exit(report
-        ? new ReportCommand(System.in, System.out, System.err).run(args)
+        ? new ReportCommand(System.in, System.out, System.err, System::getenv).run(args)
         : new CheckCommand(System.out, System.err, System::getenv).run(args));
   }
 }

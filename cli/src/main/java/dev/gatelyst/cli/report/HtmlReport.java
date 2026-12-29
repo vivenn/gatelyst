@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 /** The report as one web page without scripts or outside files, so it can be opened anywhere and sent around. */
 public final class HtmlReport {
 
-  private static final String NO_ROUTE = "none";
+  static final String NO_ROUTE = "none";
   private static final int CLIENTS_SHOWN = 10;
   private static final Map<Integer, String> MEANINGS = Map.ofEntries(
       Map.entry(400, "The gateway or the service did not accept the request"),
@@ -30,12 +30,12 @@ public final class HtmlReport {
       Map.entry(504, "The service took longer than the timeout"));
 
   /** @param before the same number of days just before, if there is data */
-  public String render(Traffic traffic, Optional<Traffic> before) {
+  public String render(Traffic traffic, Optional<Traffic> before, Optional<Commentary> commentary) {
     String unit = traffic.days() == 1 ? "hour" : "day";
     return PAGE.formatted(traffic.dates(), traffic.dates(), Html.escape(traffic.zone()), missingDays(traffic),
-        tiles(traffic, before),
+        tiles(traffic, before), commentary.map(CommentarySection::render).orElse(""),
         chart("Requests per " + unit, "requests", traffic.columns(), traffic.requestsPerColumn()),
-        chart("Failed requests per " + unit, "failed", traffic.columns(), failures(traffic)),
+        chart("Failed requests per " + unit, "failed", traffic.columns(), traffic.failures()),
         unit, columnTable(traffic, unit), before.map(earlier -> comparison(traffic, earlier)).orElse(""),
         SecuritySection.render(traffic.suspicious(), traffic.moreSuspicious()), routeTable(traffic),
         statusTable(traffic, status -> status >= 500, "No request failed."),
@@ -57,7 +57,7 @@ public final class HtmlReport {
   }
 
   private static String answered(Traffic traffic) {
-    return share(traffic.requests() - traffic.failed(), traffic.requests());
+    return Html.share(traffic.requests() - traffic.failed(), traffic.requests());
   }
 
   private static String clients(Traffic traffic) {
@@ -67,12 +67,6 @@ public final class HtmlReport {
   private static String tile(String label, String value, Optional<String> before) {
     return "<div class=\"tile\"><span>%s</span><strong>%s</strong><span>%s</span></div>".formatted(label, value,
         before.map(earlier -> "before: " + earlier).orElse(""));
-  }
-
-  private static List<Long> failures(Traffic traffic) {
-    return IntStream.range(0, traffic.columns().size())
-        .mapToObj(column -> traffic.routes().values().stream().mapToLong(route -> route.failures().get(column)).sum())
-        .toList();
   }
 
   /** Each column shows its number when someone points at it or reaches it with the keyboard. */
@@ -93,7 +87,7 @@ public final class HtmlReport {
   }
 
   private static String columnTable(Traffic traffic, String unit) {
-    List<Long> failures = failures(traffic);
+    List<Long> failures = traffic.failures();
     return Html.table(List.of(unit.equals("day") ? "Day" : "Hour", "Requests", "Failed"),
         IntStream.range(0, failures.size()).mapToObj(column -> List.of(traffic.columns().get(column),
             Html.number(traffic.requestsPerColumn().get(column)), Html.number(failures.get(column)))));
@@ -110,7 +104,7 @@ public final class HtmlReport {
           RouteSummary current = now.routes().getOrDefault(route, nothing);
           RouteSummary earlier = before.routes().getOrDefault(route, nothing);
           return List.of(name(route), Html.number(current.requests()), Html.number(earlier.requests()),
-              share(current.failed(), current.requests()), share(earlier.failed(), earlier.requests()),
+              Html.share(current.failed(), current.requests()), Html.share(earlier.failed(), earlier.requests()),
               slowest(current), slowest(earlier));
         });
     return """
@@ -124,7 +118,7 @@ public final class HtmlReport {
   }
 
   private static String slowest(RouteSummary route) {
-    return route.requests() == 0 ? "" : duration(new LatencyHistogram(route.latency()).limitFor(0.99));
+    return route.requests() == 0 ? "" : Html.duration(new LatencyHistogram(route.latency()).limitFor(0.99));
   }
 
   private static String routeTable(Traffic traffic) {
@@ -136,8 +130,8 @@ public final class HtmlReport {
               RouteSummary route = entry.getValue();
               LatencyHistogram latency = new LatencyHistogram(route.latency());
               return List.of(name(entry.getKey()), Html.number(route.requests()),
-                  Html.number(route.failed()) + " (" + share(route.failed(), route.requests()) + ")",
-                  duration(latency.limitFor(0.5)), duration(latency.limitFor(0.99)), worstColumn(route, traffic));
+                  Html.number(route.failed()) + " (" + Html.share(route.failed(), route.requests()) + ")",
+                  Html.duration(latency.limitFor(0.5)), Html.duration(latency.limitFor(0.99)), worstColumn(route, traffic));
             }));
   }
 
@@ -164,28 +158,11 @@ public final class HtmlReport {
     return Html.table(List.of("Address", "Requests", "Share"), traffic.busiestClients().entrySet().stream()
         .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
         .limit(CLIENTS_SHOWN)
-        .map(client -> List.of(client.getKey(), Html.number(client.getValue()), share(client.getValue(), traffic.requests()))));
+        .map(client -> List.of(client.getKey(), Html.number(client.getValue()), Html.share(client.getValue(), traffic.requests()))));
   }
 
   private static String name(String route) {
     return route.equals(NO_ROUTE) ? "(no route matched)" : route;
-  }
-
-  /** Rounds towards the bad news: 99.996% must not look like 100%, nor a few failures like none. */
-  private static String share(long part, long whole) {
-    if (part == 0 || part == whole) {
-      return part == 0 ? "0%" : "100%";
-    }
-    double percent = 100.0 * part / whole;
-    return percent < 0.01 ? "under 0.01%" : percent > 99.99 ? "over 99.99%" : String.format(Locale.ROOT, "%.2f%%", percent);
-  }
-
-  private static String duration(int milliseconds) {
-    if (milliseconds == Integer.MAX_VALUE) {
-      return "over 1 min";
-    }
-    return milliseconds < 1_000 ? milliseconds + " ms"
-        : String.format(Locale.ROOT, "%.1f s", milliseconds / 1_000.0);
   }
 
   private static final String PAGE = """
@@ -232,6 +209,7 @@ public final class HtmlReport {
       <body>
       <header><h1>Gateway report</h1><p>%s, times in %s%s</p></header>
       <div class="tiles">%s</div>
+      %s
       %s
       %s
       <section><details><summary>Numbers for each %s</summary>%s</details></section>

@@ -202,7 +202,7 @@ class ReportCommandTest {
   private int run(String... args) {
     String[] withZone = Stream.concat(Stream.of(args).limit(1),
         Stream.concat(Stream.of("--zone=UTC"), Stream.of(args).skip(1))).toArray(String[]::new);
-    return new ReportCommand(in, new PrintStream(out), new PrintStream(err)).run(withZone);
+    return new ReportCommand(in, new PrintStream(out), new PrintStream(err), name -> null).run(withZone);
   }
 
   private String log(String name, String... lines) throws IOException {
