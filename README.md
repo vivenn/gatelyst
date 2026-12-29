@@ -153,7 +153,7 @@ metrics, there are:
 | `gatelyst_config_valid` | 0 when the new routes file was refused and the old routes are still in use |
 | `gatelyst_redis_up` | 0 when Redis does not answer and rate limits are not shared |
 | `gatelyst_login_keys_failures_total` | Failed attempts to fetch your login provider's keys |
-| `gatelyst_log_lines_dropped_total` | Log lines lost because the log output was too slow |
+| `gatelyst_log_lines_dropped_total` | Log lines lost because the log output was too slow or unreachable, for each `output` (`console` or `redis`) |
 
 **Logs.** The gateway writes JSON lines to the console. A separate thread writes them, so a slow disk or log system does
 not hold up requests. About 8,000 lines can wait in memory. After that, new lines are dropped and counted. Lines that
@@ -197,6 +197,24 @@ is `day`, `week` (7 days) or `month` (30 days). The report ends on the newest da
   have a number that is too low in a weekly or monthly report.
 - **What counts as failed:** answers with a status of 500 or above. Refused requests, such as a missing login, have
   their own table.
+
+### Several gateways, one report
+
+If you run several copies of the gateway, let them store the request log in one Redis. The console log stays as it is.
+
+```sh
+export GATELYST_LOG_REDIS_URI=redis://redis:6379       # for each gateway, and for the report
+java -jar cli/target/gatelyst-cli.jar report reports redis
+```
+
+- **Requests never wait for Redis.** While it is unreachable, about 8,000 lines wait in the memory of each gateway. After
+  that, new ones are dropped and counted. If a gateway crashes, the lines it had not sent yet are lost.
+- **Set the size for a full day.** Redis keeps the newest 250,000 requests of all gateways together, and older ones make
+  room. Raise `gatelyst.log-redis-max-lines` if you have more in a day. The report says how far back Redis goes.
+- **Redis needs the memory.** If the same Redis shares your rate limits and runs out of memory, those are affected too.
+  Redis also loses the log when it restarts, unless you let it save to disk.
+- **Privacy:** the log contains client addresses. Protect Redis with a password and use `rediss://` outside your private
+  network. To delete the log, run `redis-cli DEL gatelyst:requests`.
 
 ### Possible attacks
 
@@ -256,6 +274,8 @@ Set these as arguments, or as environment variables such as `GATELYST_JWT_ISSUER
 | `gatelyst.jwt.audience` | none | Who the token must be for. Set this in production |
 | `gatelyst.trusted-proxies` | none | Address ranges of your load balancers, such as `10.0.0.0/8` |
 | `gatelyst.redis-uri` | none | Redis that shares rate limits between copies, such as `redis://redis:6379` |
+| `gatelyst.log-redis-uri` | none | Redis that also stores the request log, for [reports](#several-gateways-one-report) |
+| `gatelyst.log-redis-max-lines` | `250000` | How many requests Redis keeps, about 430 MB for each million |
 | `gatelyst.circuit-breaker-pause` | `10s` | How long to leave a failing service alone |
 | `gatelyst.warm-up` | `5s` | How long to practise before reporting ready. `0s` turns it off |
 

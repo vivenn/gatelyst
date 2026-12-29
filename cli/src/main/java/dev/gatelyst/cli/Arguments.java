@@ -24,7 +24,8 @@ record Arguments(String file, FailOn failOn, String ai, String aiUrl, String aiM
 
       Adds the gateway's logs to the folder and writes a report there: one day, or the 7 or
       30 days up to that day, compared with the time before. Without --day, it uses the newest day.
-      Use - to read the log from another program. --ai sends the numbers, but no addresses or route names, to
+      Use - to read the log from another program, and redis to read it from the Redis named in
+      GATELYST_LOG_REDIS_URI. --ai sends the numbers, but no addresses or route names, to
       that AI provider and adds its summary.""";
   private static final Set<String> OPTIONS = Set.of("--fail-on", "--ai", "--ai-url", "--ai-model");
 

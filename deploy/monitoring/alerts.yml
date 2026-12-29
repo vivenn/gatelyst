@@ -58,4 +58,4 @@ groups:
         expr: increase(gatelyst_log_lines_dropped_total[5m]) > 0
         labels: {severity: warning}
         annotations:
-          summary: "{{ $labels.instance }} loses log lines, because its log output is too slow"
+          summary: "{{ $labels.instance }} loses log lines, because its log output is too slow or unreachable"

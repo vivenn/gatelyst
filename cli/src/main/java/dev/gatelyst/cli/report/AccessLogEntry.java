@@ -1,5 +1,6 @@
 package dev.gatelyst.cli.report;
 
+import dev.gatelyst.core.log.RequestLog;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.Optional;
@@ -11,11 +12,10 @@ import tools.jackson.databind.json.JsonMapper;
 record AccessLogEntry(Instant time, String client, String method, String path, String route, int status, long milliseconds) {
 
   private static final JsonMapper JSON = new JsonMapper();
-  private static final String LOGGER = "gatelyst.access";
 
   /** The same log also holds other messages. They are not requests, and not broken either. */
   static boolean isRequest(String line) {
-    return line.contains("\"" + LOGGER + "\"");
+    return line.contains("\"" + RequestLog.LOGGER + "\"");
   }
 
   /** Empty when the line is damaged, for example cut off by a crash. */

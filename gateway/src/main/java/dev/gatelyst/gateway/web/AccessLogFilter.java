@@ -1,5 +1,6 @@
 package dev.gatelyst.gateway.web;
 
+import dev.gatelyst.core.log.RequestLog;
 import dev.gatelyst.gateway.security.ClientAddressResolver;
 import dev.gatelyst.gateway.traffic.WarmUp;
 import java.time.Duration;
@@ -25,7 +26,7 @@ import reactor.core.publisher.SignalType;
 @Order(FilterOrder.ACCESS_LOG)
 class AccessLogFilter implements WebFilter {
 
-  private static final Logger LOG = LoggerFactory.getLogger("gatelyst.access");
+  private static final Logger LOG = LoggerFactory.getLogger(RequestLog.LOGGER);
   private static final int CLIENT_CLOSED_REQUEST = 499;
 
   private final ClientAddressResolver addresses;

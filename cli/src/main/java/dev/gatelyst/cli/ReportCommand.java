@@ -32,6 +32,9 @@ final class ReportCommand {
 
   static final int OK = 0;
   static final int FAILED = 2;
+  /** In place of a log file. */
+  private static final String REDIS = "redis";
+  private static final String REDIS_VARIABLE = "GATELYST_LOG_REDIS_URI";
   private static final Map<String, Integer> PERIODS = Map.of("day", 1, "week", 7, "month", 30);
 
   private final InputStream in;
@@ -97,6 +100,10 @@ final class ReportCommand {
   private void addLogs(Options options, SummaryFolder folder) throws IOException {
     AccessLogSummarizer summarizer = new AccessLogSummarizer(options.zone());
     for (String log : options.logs()) {
+      if (log.equals(REDIS)) {
+        addRedisLog(summarizer);
+        continue;
+      }
       try (BufferedReader reader = open(log)) {
         summarizer.read(reader);
       }
@@ -113,6 +120,16 @@ final class ReportCommand {
         err.println("Kept the earlier summary of " + summary.day() + ", because it has more requests");
       }
     }
+  }
+
+  /** The address can hold a password, and arguments are visible to every user of the machine. */
+  private void addRedisLog(AccessLogSummarizer summarizer) throws IOException {
+    String uri = environment.apply(REDIS_VARIABLE);
+    if (uri == null || uri.isBlank()) {
+      throw new UsageException("Set " + REDIS_VARIABLE + " to the address of Redis");
+    }
+    RedisLogReader.read(uri.strip(), summarizer::add)
+        .ifPresent(oldest -> err.println("Redis holds requests since " + oldest));
   }
 
   /** Damaged characters are replaced instead of stopping the report. */

@@ -57,7 +57,7 @@ class MetricsTest extends GatewayTestSupport {
 
   @Test
   void showsWhetherLogLinesWereLost() {
-    awaitMetric("gatelyst_log_lines_dropped_total 0.0");
+    awaitMetric("gatelyst_log_lines_dropped_total{", "output=\"console\"", " 0.0");
   }
 
   @Test

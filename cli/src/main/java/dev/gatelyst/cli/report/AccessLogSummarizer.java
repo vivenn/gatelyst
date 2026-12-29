@@ -23,9 +23,13 @@ public final class AccessLogSummarizer {
 
   public void read(BufferedReader log) throws IOException {
     for (String line = log.readLine(); line != null; line = log.readLine()) {
-      if (AccessLogEntry.isRequest(line)) {
-        count(AccessLogEntry.parse(line));
-      }
+      add(line);
+    }
+  }
+
+  public void add(String line) {
+    if (AccessLogEntry.isRequest(line)) {
+      count(AccessLogEntry.parse(line));
     }
   }
 

@@ -11,13 +11,18 @@ import org.springframework.stereotype.Component;
 @Component
 class LogMetrics implements MeterBinder {
 
+  static final String DROPPED = "gatelyst.log.lines.dropped";
+  static final String DROPPED_DESCRIPTION = "Log lines lost because the log output was too slow or unreachable";
+  static final String OUTPUT = "output";
+
   @Override
   public void bindTo(MeterRegistry registry) {
     var root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
     // Missing when someone runs the gateway with their own logging configuration.
     if (root.getAppender(NonBlockingLog.NAME) instanceof NonBlockingLog log) {
-      FunctionCounter.builder("gatelyst.log.lines.dropped", log, NonBlockingLog::droppedLines)
-          .description("Log lines lost because the log output was too slow")
+      FunctionCounter.builder(DROPPED, log, NonBlockingLog::droppedLines)
+          .description(DROPPED_DESCRIPTION)
+          .tag(OUTPUT, "console")
           .register(registry);
     }
   }
