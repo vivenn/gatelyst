@@ -5,6 +5,7 @@ import dev.gatelyst.gateway.traffic.WarmUp;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.core.annotation.Order;
@@ -16,7 +17,10 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.SignalType;
 
-/** Logs and measures each request. Query strings and headers are left out because they can hold secrets. */
+/**
+ * Logs and measures the traffic, without health checks and practice requests. Query strings and headers are left out
+ * because they can hold secrets.
+ */
 @Component
 @Order(FilterOrder.ACCESS_LOG)
 class AccessLogFilter implements WebFilter {
@@ -34,16 +38,21 @@ class AccessLogFilter implements WebFilter {
 
   @Override
   public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+    if (!isTraffic(exchange)) {
+      return chain.filter(exchange);
+    }
     long start = System.nanoTime();
     return chain.filter(exchange).doFinally(signal -> report(exchange, signal, Duration.ofNanos(System.nanoTime() - start)));
+  }
+
+  private static boolean isTraffic(ServerWebExchange exchange) {
+    return !WebServerApplicationContext.hasServerNamespace(exchange.getApplicationContext(), "management")
+        && !exchange.getRequest().getPath().value().equals(WarmUp.PATH);
   }
 
   private void report(ServerWebExchange exchange, SignalType signal, Duration duration) {
     Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
     String routeId = route == null ? "none" : route.getId();
-    if (routeId.equals(WarmUp.ROUTE_ID)) {
-      return;
-    }
     var request = exchange.getRequest();
     int status = status(exchange, signal);
     metrics.record(routeId, request.getMethod().name(), status, duration);

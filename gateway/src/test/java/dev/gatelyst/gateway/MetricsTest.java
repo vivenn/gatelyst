@@ -8,8 +8,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 
+@ExtendWith(OutputCaptureExtension.class)
 class MetricsTest extends GatewayTestSupport {
 
   @LocalManagementPort
@@ -27,6 +31,16 @@ class MetricsTest extends GatewayTestSupport {
     awaitMetric("gatelyst_requests_seconds_count{", "route=\"none\"", "status=\"404\"");
     assertThat(metrics()).contains("jvm_memory_used_bytes").doesNotContain("http_server_requests",
         "spring_cloud_gateway");
+  }
+
+  @Test
+  void healthChecksAndMetricsAreNotTraffic(CapturedOutput output) {
+    metrics();
+    get("/open/after");
+
+    await().until(() -> output.getOut().contains("/open/after"));
+    assertThat(output.getOut()).doesNotContain("/actuator/prometheus");
+    assertThat(metrics().lines()).noneMatch(line -> line.contains("route=\"none\"") && line.contains("status=\"200\""));
   }
 
   @Test

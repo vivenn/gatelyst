@@ -2,6 +2,7 @@ package dev.gatelyst.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.gatelyst.gateway.traffic.WarmUp;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -45,7 +46,7 @@ class WarmUpTest {
     }
 
     assertThat(answers).containsExactly(503, 200);
-    assertThat(output).contains("Warm-up finished").doesNotContain("\"route\":\"gatelyst-warm-up\"");
+    assertThat(output).contains("Warm-up finished").doesNotContain(WarmUp.PATH, "gatelyst.access");
   }
 
   private static void readiness(int port, Set<Integer> answers) throws InterruptedException {
