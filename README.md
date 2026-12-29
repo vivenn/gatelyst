@@ -10,7 +10,8 @@ key.
 ## What works
 
 - Routes requests to your services from one YAML file
-- Checks JWTs against your login provider's public keys, and drops withdrawn keys within about five minutes
+- Checks JWTs (RS256 and ES256) against your login provider's public keys. New keys work after five seconds at most,
+  and withdrawn keys stop working within about five minutes
 - Refuses a route that does not say who may call it, or how long to wait
 - Checks your routes for ten unsafe settings, on your machine or in a build
 - Asks an AI provider of your choice for more advice about your routes, if you want

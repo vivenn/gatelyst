@@ -30,8 +30,8 @@ import reactor.netty.http.client.HttpClient;
  */
 final class SigningKeyClient {
 
-  /** A brand-new signing key can take this long to be accepted. */
-  private static final Duration MIN_REFRESH_INTERVAL = Duration.ofSeconds(30);
+  /** Users with a brand-new signing key are refused for this long. Keycloak uses a new key at once. */
+  private static final Duration MIN_REFRESH_INTERVAL = Duration.ofSeconds(5);
   private static final Duration RETRY_AFTER_FAILURE = Duration.ofSeconds(1);
   /** Without a timeout, a stuck login provider would hold every request open. */
   private static final Duration TIMEOUT = Duration.ofSeconds(2);

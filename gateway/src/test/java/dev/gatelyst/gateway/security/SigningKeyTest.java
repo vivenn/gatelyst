@@ -40,6 +40,17 @@ class SigningKeyTest {
   }
 
   @Test
+  void acceptsABrandNewKeyWithinSeconds() {
+    RSAKey newKey = TestServices.newKey("new");
+    login(TestServices.KEY);
+
+    TestServices.useKey(newKey);
+    clock.advanceTimeBy(Duration.ofSeconds(6));
+
+    login(newKey);
+  }
+
+  @Test
   void survivesAShortOutageOfTheLoginProviderButNotALongOne() {
     login(TestServices.KEY);
 
