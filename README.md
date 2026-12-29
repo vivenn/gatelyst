@@ -57,8 +57,11 @@ docker run -p 8080:8080 -m 512m -v "$PWD":/config:ro \
   gatelyst
 ```
 
-The image reads `/config/gatelyst.yml`. On Kubernetes, use `/actuator/health/readiness` on port 9090 as the
-readiness check: it answers 200 only after the gateway has warmed up.
+The image reads `/config/gatelyst.yml`. From the first release on, you can use `ghcr.io/vivenn/gatelyst:0.1.0` and
+`ghcr.io/vivenn/gatelyst-cli:0.1.0` instead of building them.
+
+On Kubernetes, use `/actuator/health/readiness` on port 9090 as the readiness check: it answers 200 only after the
+gateway has warmed up.
 
 Java is slow until it has compiled the busiest code. With 2 CPUs under full load, that takes about a minute. On
 machines that small, set `gatelyst.warm-up` to `20s` or more.
@@ -91,10 +94,39 @@ HIGH   GL001  route "admin-api"
 | GL009 | low | A rate limit above 100 requests a second for one client |
 | GL010 | low | An upstream on the same machine, which in a container is the gateway itself |
 
+Without Java, use the image with the same commands. `/work` is the folder it reads from:
+
+```sh
+docker build -t gatelyst-cli --target cli .
+docker run --rm -v "$PWD":/work gatelyst-cli check gatelyst.yml
+docker logs <container> | docker run --rm -i --user "$(id -u)" -v "$PWD":/work gatelyst-cli report reports -
+```
+
 The exit code is 0 when all is well, 1 when something of high urgency was found, and 2 when the file could not be
 checked, so it works in build scripts. Choose another level with `--fail-on=medium`, `low` or `never`.
 
 The rules only know the routes file. They cannot tell whether a path that sounds harmless shows private data.
+
+### In every pull request
+
+Add this to `.github/workflows/gatelyst.yml` in the project that holds your routes file. A pull request with an unsafe
+route then fails. This works from the first release on; until then, there is no published image.
+
+```yaml
+name: Gatelyst
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  routes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: vivenn/gatelyst@v0.1.0
+        with:
+          file: gatelyst.yml
+          fail-on: high
+```
 
 ### Ask an AI as well
 

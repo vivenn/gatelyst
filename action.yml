@@ -1,0 +1,20 @@
+name: Gatelyst route check
+description: Finds unsafe routes in a Gatelyst API gateway configuration, such as an admin path that anyone can open.
+branding:
+  icon: shield
+  color: blue
+inputs:
+  file:
+    description: The routes file
+    default: gatelyst.yml
+  fail-on:
+    description: The lowest urgency that fails the check. high, medium, low or never
+    default: high
+runs:
+  using: docker
+  # The release checks that this is the version being released.
+  image: docker://ghcr.io/vivenn/gatelyst-cli:0.1.0
+  args:
+    - check
+    - ${{ inputs.file }}
+    - --fail-on=${{ inputs.fail-on }}

@@ -38,11 +38,13 @@ access or accounts, apart from Maven downloading libraries the first time.
 | `core/.../config` | The configuration format. No Spring in `core` |
 | `core/.../review` | The rules that find unsafe routes |
 | `cli` | The `check` command and the AI review |
+| `cli/.../report` | The `report` command: reading logs, daily files, possible attacks and the page |
+| `deploy` | Monitoring, and scripts for the images and releases |
 | `gateway/.../config` | Settings, and loading the routes file |
 | `gateway/.../routing` | Turning the configuration into live routes |
 | `gateway/.../security` | Login checks and client addresses |
 | `gateway/.../traffic` | Rate limits, circuit breaker and warm-up |
-| `gateway/.../observability` | Tracing |
+| `gateway/.../observability` | Tracing, and where the log goes |
 | `gateway/.../web` | Errors, access log, metrics and blocked paths |
 
 ## Add a review rule
@@ -64,6 +66,23 @@ when you set the options to test with:
 ```sh
 GATELYST_AI_SCORE="--ai=anthropic" mvn test -pl cli -am -Dtest=AiScoreTest -Dsurefire.failIfNoSpecifiedTests=false
 ```
+
+## Test the images
+
+```sh
+docker build -t gatelyst . && docker build -t gatelyst-cli --target cli .
+sh deploy/test-images.sh gatelyst gatelyst-cli
+```
+
+## Release a version
+
+For maintainers. Nothing is published before all tests and both images have passed.
+
+1. Set the version in every `pom.xml`: `mvn versions:set -DnewVersion=0.1.0 -DgenerateBackupPoms=false`
+2. Set the same version in `action.yml` and in the README.
+3. Merge that, then tag it: `git tag v0.1.0 && git push origin v0.1.0`
+
+The `Release` workflow refuses a tag that does not match, and publishes both images for amd64 and arm64.
 
 ## Rules for code
 

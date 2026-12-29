@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  test:
+    uses: ./.github/workflows/build.yml
+
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: sh deploy/check-version.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+  # Each kind of processor builds its own image, because the image contains a recording of a real start.
+  image:
+    needs: [test, version]
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-latest, processor: amd64}
+          - {runner: ubuntu-24.04-arm, processor: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ needs.version.outputs.number }}-${{ matrix.processor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t "$IMAGE:$TAG" . && docker build -t "$IMAGE-cli:$TAG" --target cli .
+      - run: sh deploy/test-images.sh "$IMAGE:$TAG" "$IMAGE-cli:$TAG"
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: docker push "$IMAGE:$TAG" && docker push "$IMAGE-cli:$TAG"
+
+  # Only now does the version appear, for both processors at once.
+  publish:
+    needs: [version, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: |
+          for image in "$IMAGE" "$IMAGE-cli"; do
+            docker buildx imagetools create -t "$image:$VERSION" -t "$image:latest" \
+              "$image:$VERSION-amd64" "$image:$VERSION-arm64"
+          done
