@@ -1,4 +1,4 @@
-FROM maven:3-eclipse-temurin-25 AS build
+FROM maven:3-eclipse-temurin-27 AS build
 ENV MAVEN_OPTS="-Xmx512m"
 WORKDIR /src
 COPY pom.xml ./
