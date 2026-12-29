@@ -24,7 +24,7 @@ import java.util.stream.IntStream;
  */
 public record Traffic(String dates, String zone, int days, int daysWithData, List<String> columns,
     List<Long> requestsPerColumn, Map<String, RouteSummary> routes, Map<String, Long> busiestClients, int clients,
-    boolean moreClients) {
+    boolean moreClients, List<SuspiciousActivity> suspicious) {
 
   private static final DateTimeFormatter DAY_NAME = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
 
@@ -37,7 +37,7 @@ public record Traffic(String dates, String zone, int days, int daysWithData, Lis
     List<String> hours = IntStream.range(0, day.requestsPerHour().size())
         .mapToObj(hour -> String.format(Locale.ROOT, "%02d:00", hour)).toList();
     return new Traffic(day.day().toString(), day.zone(), 1, 1, hours, day.requestsPerHour(), day.routes(),
-        day.busiestClients(), day.clients(), day.moreClients());
+        day.busiestClients(), day.clients(), day.moreClients(), day.suspicious());
   }
 
   private static Traffic ofDays(LocalDate first, LocalDate last, Map<LocalDate, DaySummary> summaries) {
@@ -48,7 +48,8 @@ public record Traffic(String dates, String zone, int days, int daysWithData, Lis
         dates.stream().map(DAY_NAME::format).toList(),
         dates.stream().map(date -> summaries.containsKey(date) ? summaries.get(date).requests() : 0L).toList(),
         routes(dates, summaries), clients(days), days.stream().mapToInt(DaySummary::clients).max().orElse(0),
-        days.stream().anyMatch(DaySummary::moreClients));
+        days.stream().anyMatch(DaySummary::moreClients),
+        days.stream().flatMap(day -> day.suspicious().stream()).toList());
   }
 
   private static Map<String, RouteSummary> routes(List<LocalDate> dates, Map<LocalDate, DaySummary> summaries) {

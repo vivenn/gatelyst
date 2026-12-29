@@ -177,8 +177,8 @@ Grafana is then at `http://localhost:3001` and Jaeger at `http://localhost:16686
 
 ## Daily, weekly and monthly reports
 
-Turns the gateway's log into a web page: requests, failures, speed for each route, the busiest addresses, and what
-changed since the time before. It is a separate program, so no part of it runs inside the gateway.
+Turns the gateway's log into a web page: requests, failures, speed for each route, the busiest addresses, possible
+attacks, and what changed since the time before. It is a separate program, so no part of it runs inside the gateway.
 
 ```sh
 java -jar cli/target/gatelyst-cli.jar report reports gateway.log
@@ -197,6 +197,26 @@ is `day`, `week` (7 days) or `month` (30 days). The report ends on the newest da
   have a number that is too low in a weekly or monthly report.
 - **What counts as failed:** answers with a status of 500 or above. Refused requests, such as a missing login, have
   their own table.
+
+### Possible attacks
+
+The report looks for five patterns and says how sure it is. It always names a harmless reason too, and it never blocks
+anyone.
+
+| Pattern | Worth a look | Very likely |
+|---|---|---|
+| Password guessing from one address | 20 refused logins in a day, and over three times as many as successful ones | 100 in one hour, and over ten times as many |
+| Password guessing from many addresses | 200 refused logins from 50 addresses, and over three times as many as successful ones | |
+| Search for weak spots | 30 different paths that do not exist | 3 paths that only such searches use, such as `/.env` and `/wp-login.php` |
+| A private file open to everyone | A successful answer for a path such as `/.env` or `/.git/` | |
+| Kept going over the rate limit | 1,000 requests over the limit in a day | |
+
+- **Someone forgot a password:** a few refused logins are not reported, and neither is an office where most logins work.
+- **What it cannot see:** user names, because they are not in the log. Slow guessing stays below the limits, and so does
+  an attacker who also logs in successfully many times.
+- **What counts as a login:** a `POST` to a path that ends in `login`, `signin`, `sign-in`, `logon`, `authenticate`,
+  `otp` or `mfa`.
+- **How good are the limits?** We chose them by judgement and tested them with made-up traffic, not with real attacks.
 
 ## Settings
 

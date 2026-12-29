@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,6 +48,7 @@ class ReportCommandTest {
     assertThat(day.routes().get("shop").statuses()).containsEntry(200, 1L).containsEntry(502, 1L);
     assertThat(day.busiestClients().keySet()).containsExactly("198.51.100.1", "198.51.100.2");
     assertThat(page(MONDAY)).contains("shop", "1 (50.00%)", "(no route matched)", "198.51.100.1", "10:00");
+    assertThat(page(MONDAY)).contains("Nothing stood out");
     assertThat(err.toString()).isEmpty();
   }
 
@@ -142,6 +144,19 @@ class ReportCommandTest {
     assertThat(report(log("a.log", line("2026-12-28T10:00:00Z", "<script>x</script>", "<b>r</b>", 200, 1)))).isEqualTo(0);
 
     assertThat(page(MONDAY)).contains("&lt;script&gt;", "&lt;b&gt;r&lt;/b&gt;").doesNotContain("<script", "<b>r");
+  }
+
+  @Test
+  void aWeekShowsWhatStoodOutOnEachDay() throws IOException {
+    String scan = Stream.of("/.env", "/wp-login.php", "/.git/config")
+        .map(path -> line("2026-12-24T10:00:00Z", "203.0.113.9", "none", 404, 1).replace("/x", path))
+        .collect(Collectors.joining("\n"));
+
+    assertThat(report(log("a.log", scan, line("2026-12-28T10:00:00Z", "198.51.100.1", "shop", 200, 1)),
+        "--period=week")).isEqualTo(0);
+
+    assertThat(page("week-2026-12-28")).contains("Very likely", "Search for weak spots", "It could also be",
+        row("203.0.113.9", "2026-12-24", "Tried /.env /.git/ /wp-login.php")).doesNotContain("Worth a look");
   }
 
   @Test

@@ -17,8 +17,10 @@ final class DayCounter {
   private final long[] requestsPerHour = new long[HOURS];
   private final Map<String, RouteCounter> routes = new TreeMap<>();
   private final ClientCounter clients = new ClientCounter(CLIENTS_IN_MEMORY);
+  private final SuspicionCounter suspicions = new SuspicionCounter();
 
   void add(AccessLogEntry entry, int hour) {
+    suspicions.add(entry, hour);
     requestsPerHour[hour]++;
     clients.add(entry.client());
     routes.computeIfAbsent(entry.route(), route -> new RouteCounter()).add(entry, hour);
@@ -28,7 +30,7 @@ final class DayCounter {
     Map<String, RouteSummary> summaries = new TreeMap<>();
     routes.forEach((route, counter) -> summaries.put(route, counter.summary()));
     return new DaySummary(day, zone.getId(), list(requestsPerHour), summaries, clients.busiest(CLIENTS_IN_SUMMARY),
-        clients.size(), clients.forgotSome());
+        clients.size(), clients.forgotSome(), suspicions.activities(day));
   }
 
   private static List<Long> list(long[] numbers) {

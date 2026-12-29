@@ -8,7 +8,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** One request, as the gateway logged it. */
-record AccessLogEntry(Instant time, String client, String route, int status, long milliseconds) {
+record AccessLogEntry(Instant time, String client, String method, String path, String route, int status, long milliseconds) {
 
   private static final JsonMapper JSON = new JsonMapper();
   private static final String LOGGER = "gatelyst.access";
@@ -23,7 +23,8 @@ record AccessLogEntry(Instant time, String client, String route, int status, lon
     try {
       JsonNode json = JSON.readTree(line);
       return Optional.of(new AccessLogEntry(Instant.parse(json.required("@timestamp").stringValue()),
-          json.required("client").stringValue(), json.required("route").stringValue(),
+          json.required("client").stringValue(), json.required("method").stringValue(),
+          json.required("path").stringValue(), json.required("route").stringValue(),
           json.required("status").intValue(), json.required("ms").longValue()));
     } catch (JacksonException | DateTimeException e) {
       return Optional.empty();
