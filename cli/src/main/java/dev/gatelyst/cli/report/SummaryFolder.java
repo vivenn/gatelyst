@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -37,8 +39,9 @@ public final class SummaryFolder {
     return true;
   }
 
-  public Path saveReport(LocalDate day, String html) throws IOException {
-    return write("report-" + day + ".html", html);
+  /** @param name for example {@code week-2026-12-28} */
+  public Path saveReport(String name, String html) throws IOException {
+    return write("report-" + name + ".html", html);
   }
 
   public Optional<DaySummary> read(LocalDate day) throws IOException {
@@ -51,6 +54,18 @@ public final class SummaryFolder {
     } catch (JacksonException e) {
       throw new IOException(file + " is damaged. Delete it and read the log again", e);
     }
+  }
+
+  /** The days up to the last one that have a summary. */
+  public Map<LocalDate, DaySummary> read(LocalDate last, int days) throws IOException {
+    Map<LocalDate, DaySummary> summaries = new TreeMap<>();
+    for (LocalDate day = last.minusDays(days - 1L); !day.isAfter(last); day = day.plusDays(1)) {
+      Optional<DaySummary> summary = read(day);
+      if (summary.isPresent()) {
+        summaries.put(day, summary.get());
+      }
+    }
+    return summaries;
   }
 
   public Optional<LocalDate> newestDay() throws IOException {

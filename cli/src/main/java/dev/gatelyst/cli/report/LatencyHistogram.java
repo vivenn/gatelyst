@@ -25,6 +25,12 @@ public final class LatencyHistogram {
     counts[step >= 0 ? step : -step - 1]++;
   }
 
+  void add(List<Long> moreCounts) {
+    for (int step = 0; step < Math.min(counts.length, moreCounts.size()); step++) {
+      counts[step] += moreCounts.get(step);
+    }
+  }
+
   /** At least this share of the requests took no longer than the result. The largest number means "over a minute". */
   public int limitFor(double share) {
     long wanted = (long) Math.ceil(share * Arrays.stream(counts).sum());

@@ -19,7 +19,7 @@ key.
 - Stops calling a service that is down, and tries it again after a pause
 - Cuts off slow services, and answers every error in the same JSON format
 - Writes one JSON log line per request, with a trace id, without making the request wait for it
-- Turns that log into a daily report about usage, errors and speed
+- Turns that log into daily, weekly and monthly reports about usage, errors and speed
 - Offers Prometheus metrics, OpenTelemetry traces, a Grafana dashboard and ready-made alerts
 - Passes the real client address to your services and drops faked ones
 - Blocks paths like `/public/../private` that could slip past a login check
@@ -175,23 +175,26 @@ docker compose -f deploy/monitoring/compose.yml up
 
 Grafana is then at `http://localhost:3001` and Jaeger at `http://localhost:16686`.
 
-## Daily report
+## Daily, weekly and monthly reports
 
-Turns the gateway's log into a web page about one day: requests, failures, speed for each route, and the busiest
-addresses. It is a separate program, so no part of it runs inside the gateway.
+Turns the gateway's log into a web page: requests, failures, speed for each route, the busiest addresses, and what
+changed since the time before. It is a separate program, so no part of it runs inside the gateway.
 
 ```sh
 java -jar cli/target/gatelyst-cli.jar report reports gateway.log
 docker logs <container> | java -jar cli/target/gatelyst-cli.jar report reports -
+java -jar cli/target/gatelyst-cli.jar report reports --period=week
 ```
 
-The folder `reports` then holds a web page and one small file for each day, so you can delete the log and still create
-the report again with `--day=2026-12-28`. Days start at midnight in your time zone, or choose one with
-`--zone=Europe/Berlin`.
+The folder `reports` keeps one small file for each day, so you can delete the log and still create reports. `--period`
+is `day`, `week` (7 days) or `month` (30 days). The report ends on the newest day, or on the one you choose with
+`--day=2026-12-28`. Days start at midnight in your time zone, or in the one you name with `--zone=Europe/Berlin`.
 
 - **Several logs for one day:** name them all in one command. Separate runs are not added together: the one with the
   most requests is kept.
 - **Privacy:** the files contain client addresses, so only your user can read them. Delete old ones yourself.
+- **Busiest addresses:** the daily files keep the 100 busiest of each day, so an address that is quiet on most days can
+  have a number that is too low in a weekly or monthly report.
 - **What counts as failed:** answers with a status of 500 or above. Refused requests, such as a missing login, have
   their own table.
 

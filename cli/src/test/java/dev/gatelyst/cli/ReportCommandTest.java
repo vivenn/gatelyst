@@ -41,7 +41,7 @@ class ReportCommandTest {
 
     DaySummary day = summary(MONDAY);
     assertThat(day.requests()).isEqualTo(3);
-    assertThat(day.failed()).isEqualTo(1);
+    assertThat(day.routes().get("shop").failures().get(10)).isEqualTo(1);
     assertThat(day.requestsPerHour().get(10)).isEqualTo(2);
     assertThat(day.requestsPerHour().get(23)).isEqualTo(1);
     assertThat(day.routes().get("shop").statuses()).containsEntry(200, 1L).containsEntry(502, 1L);
@@ -71,6 +71,47 @@ class ReportCommandTest {
 
     assertThat(report("--day=2026-12-27")).isEqualTo(0);
     assertThat(out.toString()).contains("report-2026-12-27.html");
+  }
+
+  @Test
+  void aWeekAddsUpItsDaysAndIsComparedWithTheWeekBefore() throws IOException {
+    String log = log("a.log",
+        line("2026-12-14T10:00:00Z", "198.51.100.9", "old", 200, 1),
+        line("2026-12-15T10:00:00Z", "198.51.100.1", "shop", 200, 10),
+        line("2026-12-21T10:00:00Z", "198.51.100.1", "shop", 200, 10),
+        line("2026-12-22T10:00:00Z", "198.51.100.1", "shop", 200, 10),
+        line("2026-12-28T10:00:00Z", "198.51.100.1", "shop", 502, 900),
+        line("2026-12-28T11:00:00Z", "198.51.100.2", "shop", 502, 900));
+
+    assertThat(report(log, "--period=week")).isEqualTo(0);
+
+    assertThat(page("week-2026-12-28"))
+        .contains("2026-12-22 to 2026-12-28", "Only 2 of the 7 days have data", "Before: 2026-12-15 to 2026-12-21",
+            "<strong>3</strong><span>before: 2</span>", "<strong>33.33%</strong><span>before: 100%</span>",
+            row("shop", "3", "2", "66.67%", "0%", "1.0 s", "10 ms"),
+            row("shop", "3", "2 (66.67%)", "1.0 s", "1.0 s", "Mon 28 Dec"),
+            row("198.51.100.1", "2", "66.67%"), row("Tue 22 Dec", "1", "0"), row("Wed 23 Dec", "0", "0"))
+        .doesNotContain("old");
+  }
+
+  @Test
+  void aMonthIsThirtyDays() throws IOException {
+    String log = log("a.log",
+        line("2026-11-28T10:00:00Z", "198.51.100.1", "gone", 200, 1),
+        line("2026-11-29T10:00:00Z", "198.51.100.1", "shop", 200, 1),
+        line("2026-12-28T10:00:00Z", "198.51.100.1", "shop", 200, 1));
+
+    assertThat(report(log, "--period=month")).isEqualTo(0);
+
+    assertThat(page("month-2026-12-28")).contains("2026-11-29 to 2026-12-28", "<strong>2</strong>",
+        row("gone", "0", "1", "0%", "0%", "", "1 ms"));
+  }
+
+  @Test
+  void theFirstReportHasNothingToCompareWith() throws IOException {
+    report(log("a.log", line("2026-12-28T10:00:00Z", "198.51.100.1", "shop", 200, 1)), "--period=week");
+
+    assertThat(page("week-2026-12-28")).doesNotContain("before:", "Compared with");
   }
 
   @Test
@@ -122,11 +163,12 @@ class ReportCommandTest {
     assertThat(report()).isEqualTo(2);
     assertThat(report("--day=yesterday")).isEqualTo(2);
     assertThat(report("--zone=Moon")).isEqualTo(2);
+    assertThat(report("--period=year")).isEqualTo(2);
     assertThat(report("--dya=2026-12-28")).isEqualTo(2);
     assertThat(report(temp.resolve("missing.log").toString())).isEqualTo(2);
     assertThat(report(log("empty.log", "hello"))).isEqualTo(2);
     assertThat(err.toString()).contains("Which folder?", "There is no traffic in this folder yet", "Use a day like",
-        "Unknown argument: --dya", "There is no file", "There are no requests in this log");
+        "Unknown argument: --dya", "The period must be", "There is no file", "There are no requests in this log");
   }
 
   @Test
@@ -156,8 +198,12 @@ class ReportCommandTest {
     return new SummaryFolder(temp.resolve("reports")).read(day).orElseThrow();
   }
 
-  private String page(LocalDate day) throws IOException {
-    return Files.readString(temp.resolve("reports/report-" + day + ".html"));
+  private String page(Object name) throws IOException {
+    return Files.readString(temp.resolve("reports/report-" + name + ".html"));
+  }
+
+  private static String row(String... cells) {
+    return "<tr><td>" + String.join("</td><td>", cells) + "</td></tr>";
   }
 
   private static String line(String time, String client, String route, int status, long milliseconds) {

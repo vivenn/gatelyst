@@ -19,8 +19,4 @@ public record DaySummary(LocalDate day, String zone, List<Long> requestsPerHour,
   public long requests() {
     return requestsPerHour.stream().mapToLong(Long::longValue).sum();
   }
-
-  public long failed() {
-    return routes.values().stream().mapToLong(RouteSummary::failed).sum();
-  }
 }

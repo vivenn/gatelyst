@@ -18,9 +18,11 @@ record Arguments(String file, FailOn failOn, String ai, String aiUrl, String aiM
       Exit code: 0 nothing found, 1 something found at or above the --fail-on level (default: high),
       2 the file could not be checked. Advice from the AI never changes it.
 
-             gatelyst report <folder> [<log file>...] [--day=2026-12-28] [--zone=Europe/Berlin]
+             gatelyst report <folder> [<log file>...] [--period=day|week|month] [--day=2026-12-28]
+                              [--zone=Europe/Berlin]
 
-      Adds the gateway's logs to the folder and writes the report of one day there (default: the newest).
+      Adds the gateway's logs to the folder and writes a report there: one day, or the 7 or
+      30 days up to that day, compared with the time before. Without --day, it uses the newest day.
       Use - to read the log from another program.""";
   private static final Set<String> OPTIONS = Set.of("--fail-on", "--ai", "--ai-url", "--ai-model");
 
