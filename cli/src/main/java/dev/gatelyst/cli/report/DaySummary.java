@@ -13,10 +13,11 @@ import java.util.Map;
  * @param clients how many addresses were seen
  * @param moreClients true when there were too many addresses to count them all
  * @param suspicious at most 100, the most important ones first
+ * @param moreSuspicious true when there was more than that
  */
 public record DaySummary(LocalDate day, String zone, List<Long> requestsPerHour, Map<String, RouteSummary> routes,
     Map<String, Long> busiestClients, int clients, boolean moreClients,
-    List<SuspiciousActivity> suspicious) {
+    List<SuspiciousActivity> suspicious, boolean moreSuspicious) {
 
   public long requests() {
     return requestsPerHour.stream().mapToLong(Long::longValue).sum();

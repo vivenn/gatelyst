@@ -37,7 +37,7 @@ public final class HtmlReport {
         chart("Requests per " + unit, "requests", traffic.columns(), traffic.requestsPerColumn()),
         chart("Failed requests per " + unit, "failed", traffic.columns(), failures(traffic)),
         unit, columnTable(traffic, unit), before.map(earlier -> comparison(traffic, earlier)).orElse(""),
-        SecuritySection.render(traffic.suspicious()), routeTable(traffic),
+        SecuritySection.render(traffic.suspicious(), traffic.moreSuspicious()), routeTable(traffic),
         statusTable(traffic, status -> status >= 500, "No request failed."),
         statusTable(traffic, status -> status >= 400 && status < 500, "No request was refused."),
         clientTable(traffic));

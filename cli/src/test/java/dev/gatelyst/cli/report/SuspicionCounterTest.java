@@ -6,10 +6,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SuspicionCounterTest {
 
   private static final String ADDRESS = "203.0.113.9";
+  private static final LocalDate DAY = LocalDate.of(2026, 12, 28);
 
   private final SuspicionCounter counter = new SuspicionCounter();
 
@@ -125,6 +128,52 @@ class SuspicionCounterTest {
   }
 
   @Test
+  void anAttackCannotHideAPrivateFileThatWasAnswered() {
+    add(ADDRESS, "GET", "/shop/.env", 3, 200, 1);
+    for (int client = 0; client < 30_000; client++) {
+      add("flood-" + client, "GET", "/x", 9, 404, 1);
+    }
+    for (int client = 0; client < 150; client++) {
+      logins("guesser-" + client, 9, 150, 401);
+    }
+
+    assertThat(found()).hasSize(100).first().satisfies(activity -> {
+      assertThat(activity.suspicion()).isEqualTo(Suspicion.EXPOSED_FILE);
+      assertThat(activity.client()).isEqualTo(ADDRESS);
+    });
+    assertThat(counter.leftSomeOut(DAY)).isTrue();
+  }
+
+  @Test
+  void aPrivateFileIsListedOnceHoweverManyAskForIt() {
+    for (int client = 0; client < 5; client++) {
+      add("198.51.100." + client, "GET", "/.env", 9, 200, 2);
+    }
+
+    assertThat(found()).singleElement().satisfies(activity -> {
+      assertThat(activity.client()).isEqualTo("198.51.100.0 and others");
+      assertThat(activity.requests()).isEqualTo(10);
+    });
+    assertThat(counter.leftSomeOut(DAY)).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/%2eenv", "/shop/.%65nv", "/.ENV", "/%2E%67it/config", "/%zz/.env", "/.env%"})
+  void aDisguisedPrivateFileIsRecognised(String path) {
+    add(ADDRESS, "GET", path, 9, 200, 1);
+
+    assertThat(found()).extracting(SuspiciousActivity::suspicion).containsExactly(Suspicion.EXPOSED_FILE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/login/", "/login;x=1", "/api/%6Cogin", "/LOGIN//", "/login;a/;b"})
+  void aDisguisedLoginIsRecognised(String path) {
+    add(ADDRESS, "POST", path, 9, 401, 150);
+
+    assertThat(found()).extracting(SuspiciousActivity::suspicion).containsExactly(Suspicion.PASSWORD_GUESSING);
+  }
+
+  @Test
   void aClientThatIgnoresTheLimitIsWorthALook() {
     add(ADDRESS, "GET", "/shop/a", 9, 429, 1_000);
     add("198.51.100.1", "GET", "/shop/a", 9, 429, 100);
@@ -166,6 +215,6 @@ class SuspicionCounterTest {
   }
 
   private List<SuspiciousActivity> found() {
-    return counter.activities(LocalDate.of(2026, 12, 28));
+    return counter.activities(DAY);
   }
 }

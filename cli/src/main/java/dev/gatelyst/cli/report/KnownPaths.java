@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Paths that say something about what a client wants. */
 final class KnownPaths {
@@ -19,10 +21,13 @@ final class KnownPaths {
       "/wp-admin", "/xmlrpc.php", "/phpmyadmin", "/phpunit", "/cgi-bin/", "/boaform", "/hnap1", "/server-status",
       "/geoserver", "/solr/", "/.vscode/", "/.ds_store");
 
+  private static final Pattern ENCODED = Pattern.compile("%([0-9a-fA-F]{2})");
+
   private KnownPaths() {}
 
   static boolean isLogin(String path) {
-    return LOGIN_WORDS.contains(path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT));
+    String plain = decoded(path).replaceAll(";[^/]*", "").replaceAll("/+$", "");
+    return LOGIN_WORDS.contains(plain.substring(plain.lastIndexOf('/') + 1));
   }
 
   static Optional<String> secret(String path) {
@@ -34,7 +39,15 @@ final class KnownPaths {
   }
 
   private static Optional<String> find(List<String> known, String path) {
-    String lowerCase = path.toLowerCase(Locale.ROOT);
-    return known.stream().filter(lowerCase::contains).findFirst();
+    String asSent = path.toLowerCase(Locale.ROOT);
+    String decoded = decoded(path);
+    return known.stream().filter(part -> asSent.contains(part) || decoded.contains(part)).findFirst();
+  }
+
+  /** In lower case, and as a service would read it: {@code /%65nv} is {@code /env}. */
+  private static String decoded(String path) {
+    return ENCODED.matcher(path)
+        .replaceAll(match -> Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(match.group(1), 16))))
+        .toLowerCase(Locale.ROOT);
   }
 }

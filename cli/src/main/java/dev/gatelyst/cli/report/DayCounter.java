@@ -30,7 +30,8 @@ final class DayCounter {
     Map<String, RouteSummary> summaries = new TreeMap<>();
     routes.forEach((route, counter) -> summaries.put(route, counter.summary()));
     return new DaySummary(day, zone.getId(), list(requestsPerHour), summaries, clients.busiest(CLIENTS_IN_SUMMARY),
-        clients.size(), clients.forgotSome(), suspicions.activities(day));
+        clients.size(), clients.forgotSome(), suspicions.activities(day),
+        suspicions.leftSomeOut(day));
   }
 
   private static List<Long> list(long[] numbers) {

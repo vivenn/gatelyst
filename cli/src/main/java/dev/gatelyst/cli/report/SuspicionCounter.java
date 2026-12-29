@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -37,6 +38,8 @@ final class SuspicionCounter {
   private static final Set<Integer> LOGIN_REFUSED = Set.of(400, 401, 403, 422, 429);
 
   private final Map<String, Client> clients = new HashMap<>();
+  /** Kept apart from the clients, so that an attack from many addresses cannot push them out. */
+  private final Map<String, ShownSecret> shownSecrets = new TreeMap<>();
   private long successfulLogins;
   private boolean forgotSome;
 
@@ -44,16 +47,16 @@ final class SuspicionCounter {
     boolean login = entry.method().equals("POST") && KnownPaths.isLogin(entry.path());
     boolean refused = entry.status() >= 400 && entry.status() < 500;
     boolean succeeded = entry.status() < 400;
-    boolean secretShown = entry.status() / 100 == 2 && KnownPaths.secret(entry.path()).isPresent();
-    if (!login && !refused && !secretShown) {
+    if (entry.status() / 100 == 2) {
+      KnownPaths.secret(entry.path()).ifPresent(secret ->
+          shownSecrets.computeIfAbsent(secret, name -> new ShownSecret(entry.client())).add(entry.client()));
+    }
+    if (!login && !refused) {
       return;
     }
     Client client = clients.computeIfAbsent(entry.client(), address -> new Client());
     if (refused) {
       client.addRefused(entry);
-    }
-    if (secretShown) {
-      client.shownSecrets.add(KnownPaths.secret(entry.path()).orElseThrow());
     }
     if (login && succeeded) {
       client.successfulLogins++;
@@ -79,14 +82,21 @@ final class SuspicionCounter {
 
   /** The most important ones first. */
   List<SuspiciousActivity> activities(LocalDate day) {
+    return allActivities(day).stream().sorted(SuspiciousActivity.MOST_IMPORTANT_FIRST).limit(IN_SUMMARY).toList();
+  }
+
+  /** True when there was more than the summary can hold. */
+  boolean leftSomeOut(LocalDate day) {
+    return forgotSome || allActivities(day).size() > IN_SUMMARY;
+  }
+
+  private List<SuspiciousActivity> allActivities(LocalDate day) {
     List<SuspiciousActivity> found = new ArrayList<>();
+    shownSecrets.forEach((secret, shown) -> found.add(new SuspiciousActivity(day, Suspicion.EXPOSED_FILE, false,
+        shown.firstClient + (shown.toOthers ? " and others" : ""), shown.requests, "Received an answer for " + secret)));
     clients.forEach((address, client) -> client.describe(day, address, found));
     describeSpreadGuessing(day, found);
-    return found.stream()
-        .sorted(Comparator.comparing(SuspiciousActivity::veryLikely).thenComparing(SuspiciousActivity::requests).reversed()
-            .thenComparing(SuspiciousActivity::client))
-        .limit(IN_SUMMARY)
-        .toList();
+    return found;
   }
 
   /** Counts only addresses that did not stand out on their own. */
@@ -105,11 +115,26 @@ final class SuspicionCounter {
     return Html.number(refused) + " refused, " + Html.number(successful) + " successful";
   }
 
+  private static final class ShownSecret {
+
+    private final String firstClient;
+    private boolean toOthers;
+    private long requests;
+
+    ShownSecret(String firstClient) {
+      this.firstClient = firstClient;
+    }
+
+    void add(String client) {
+      requests++;
+      toOthers |= !client.equals(firstClient);
+    }
+  }
+
   private static final class Client {
 
     private final long[] refusedLoginsPerHour = new long[HOURS];
     private final Set<String> probes = new TreeSet<>();
-    private final Set<String> shownSecrets = new TreeSet<>();
     /** Hashes, because the paths themselves could be long. */
     private final Set<Integer> missingPaths = new HashSet<>();
     private long successfulLogins;
@@ -152,10 +177,6 @@ final class SuspicionCounter {
       } else if (missingPaths.size() >= DIFFERENT_MISSING_PATHS) {
         found.add(new SuspiciousActivity(day, Suspicion.SCAN, false, address, refused,
             DIFFERENT_MISSING_PATHS + " or more different paths that do not exist"));
-      }
-      if (!shownSecrets.isEmpty()) {
-        found.add(new SuspiciousActivity(day, Suspicion.EXPOSED_FILE, false, address, shownSecrets.size(),
-            "Received an answer for " + String.join(" ", shownSecrets)));
       }
       if (overLimit >= OVER_LIMIT && !isGuessingPasswords()) {
         found.add(new SuspiciousActivity(day, Suspicion.OVER_LIMIT, false, address, overLimit,
