@@ -16,7 +16,12 @@ record Arguments(String file, FailOn failOn, String ai, String aiUrl, String aiM
       Without --ai, nothing leaves your machine.
 
       Exit code: 0 nothing found, 1 something found at or above the --fail-on level (default: high),
-      2 the file could not be checked. Advice from the AI never changes it.""";
+      2 the file could not be checked. Advice from the AI never changes it.
+
+             gatelyst report <folder> [<log file>...] [--day=2026-12-28] [--zone=Europe/Berlin]
+
+      Adds the gateway's logs to the folder and writes the report of one day there (default: the newest).
+      Use - to read the log from another program.""";
   private static final Set<String> OPTIONS = Set.of("--fail-on", "--ai", "--ai-url", "--ai-model");
 
   static Arguments parse(String... args) {
