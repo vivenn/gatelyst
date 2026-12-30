@@ -1,0 +1,6 @@
+routes:
+  - id: admin-api
+    path: /api/admin/**
+    upstream: https://admin.example.com
+    auth: PUBLIC
+    timeout: PT2S
