@@ -16,6 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>A failure counts only if it is clearly the upstream's fault: we could not connect, or the client had sent its
  * request quickly. Otherwise clients could cut off a healthy upstream by sending slowly. A 500 never counts,
  * because it is usually a bug in one endpoint.
+ *
+ * <p>While the breaker tests a paused upstream, one good answer ends the pause, because a quiet route may not get more
+ * in time. One bad answer does not extend it, because a client can cause that by asking for something slow.
  */
 final class UpstreamCall {
 
@@ -41,7 +44,8 @@ final class UpstreamCall {
 
   void answered(HttpStatusCode status) {
     if (status == null || !UNAVAILABLE.contains(status.value())) {
-      report(() -> breaker.onSuccess(duration(), breaker.getTimestampUnit()));
+      report(isProbe() ? breaker::transitionToClosedState
+          : () -> breaker.onSuccess(duration(), breaker.getTimestampUnit()));
     } else {
       failed(new ResponseStatusException(status));
     }

@@ -30,8 +30,7 @@ class CircuitBreakerConfiguration {
         .minimumNumberOfCalls(10)
         .failureRateThreshold(50)
         .waitDurationInOpenState(properties.circuitBreakerPause())
-        // One trial call decides. A quiet route would not get more of them before the time below is over.
-        .permittedNumberOfCallsInHalfOpenState(1)
+        .permittedNumberOfCallsInHalfOpenState(3)
         .maxWaitDurationInHalfOpenState(properties.circuitBreakerPause())
         .build());
     registry.getEventPublisher().onEntryAdded(added -> reportChanges(added.getAddedEntry(), metrics));

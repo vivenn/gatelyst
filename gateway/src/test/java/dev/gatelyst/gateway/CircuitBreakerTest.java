@@ -52,6 +52,19 @@ class CircuitBreakerTest extends GatewayTestSupport {
   }
 
   @Test
+  void oneBadTrialCannotKeepAHealthyUpstreamPaused() throws Exception {
+    STATUS.set(503);
+    callUntilPaused("/status");
+    Thread.sleep(600);
+    assertThat(get("/status").body()).isEqualTo("from upstream");
+
+    STATUS.set(200);
+
+    assertThat(get("/status").statusCode()).isEqualTo(200);
+    assertThat(get("/status").statusCode()).isEqualTo(200);
+  }
+
+  @Test
   void ordinaryErrorsDoNotCutOffTheUpstream() {
     STATUS.set(500);
     int before = STATUS_REQUESTS.get();
@@ -95,7 +108,9 @@ class CircuitBreakerTest extends GatewayTestSupport {
     try {
       for (int i = 0; i < 3; i++) {
         stuck.add(send("GET /big HTTP/1.1\r\nHost: x\r\n\r\n"));
-        assertThat(firstLine(stuck.getLast())).contains("200");
+      }
+      for (Socket client : stuck) {
+        assertThat(firstLine(client)).contains("200");
       }
 
       assertThat(statusOf("/big")).contains("200");
