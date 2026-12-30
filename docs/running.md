@@ -35,8 +35,8 @@ docker run -p 8080:8080 -m 512m -v "$PWD":/config:ro \
   gatelyst
 ```
 
-The image reads `/config/gatelyst.yml`. From the first release on, you can use `ghcr.io/vivenn/gatelyst:0.1.0` and
-`ghcr.io/vivenn/gatelyst-cli:0.1.0` instead of building them.
+The image reads `/config/gatelyst.yml`. Instead of building the images, you can use the published ones:
+`ghcr.io/vivenn/gatelyst:0.1.0` and `ghcr.io/vivenn/gatelyst-cli:0.1.0`.
 
 On Kubernetes, use `/actuator/health/readiness` on port 9090 as the readiness check: it answers 200 only after the
 gateway has warmed up.

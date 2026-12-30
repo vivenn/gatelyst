@@ -42,7 +42,7 @@ The rules only know the routes file. They cannot tell whether a path that sounds
 ## In every pull request
 
 Add this to `.github/workflows/gatelyst.yml` in the project that holds your routes file. A pull request with an unsafe
-route then fails. This works from the first release on; until then, there is no published image.
+route then fails.
 
 ```yaml
 name: Gatelyst

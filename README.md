@@ -27,8 +27,7 @@ It also finds unsafe settings and writes reports about your traffic, with AI if 
 </div>
 
 > [!NOTE]
-> Gatelyst is in early development, and settings may still change. Everything here works today, except the ready-made
-> pull request check, which starts with the first release.
+> Gatelyst is in early development, and settings may still change.
 
 ## Why Gatelyst?
 
