@@ -101,6 +101,5 @@ The `Release` workflow refuses a tag that does not match, and publishes both ima
 - Update the README when users will notice the change.
 - Write commit messages as a short instruction, such as "Refuse requests with two Authorization headers".
 
-By contributing, you agree that your work is licensed under both the [Apache License 2.0](LICENSE)
-and the [MIT License](LICENSE-MIT).
+By contributing, you agree that your work is licensed under the [MIT License](LICENSE).
 Please also follow our [Code of Conduct](CODE_OF_CONDUCT.md).
