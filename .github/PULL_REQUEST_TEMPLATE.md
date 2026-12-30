@@ -6,4 +6,4 @@
 
 - [ ] `mvn verify` passes
 - [ ] A new or changed test fails without this change
-- [ ] The README is updated, if users will notice the change
+- [ ] The README or `docs` is updated, if users will notice the change

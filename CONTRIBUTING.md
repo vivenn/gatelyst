@@ -52,7 +52,7 @@ access or accounts, apart from Maven downloading libraries the first time.
 1. Write a small class in `core/.../review/rules`. `LongTimeoutRule` is a good one to copy.
 2. Give it the next free `GL` number and add it to `StandardRules`.
 3. Add lines to `StandardRulesTest`: some routes it must report, and similar ones it must leave alone.
-4. Add it to the table in the README.
+4. Add it to the table in [docs/check.md](docs/check.md).
 
 A rule must not use the network, and it should stay silent when it is not sure. People stop reading reports that
 are often wrong.
@@ -79,7 +79,7 @@ sh deploy/test-images.sh gatelyst gatelyst-cli
 For maintainers. Nothing is published before all tests and both images have passed.
 
 1. Set the version in every `pom.xml`: `mvn versions:set -DnewVersion=0.1.0 -DgenerateBackupPoms=false`
-2. Set the same version in `action.yml` and in the README.
+2. Set the same version in `action.yml`, `docs/check.md` and `docs/running.md`.
 3. Merge that, then tag it: `git tag v0.1.0 && git push origin v0.1.0`
 
 The `Release` workflow refuses a tag that does not match, and publishes both images for amd64 and arm64.
@@ -98,7 +98,7 @@ The `Release` workflow refuses a tag that does not match, and publishes both ima
 - Keep each pull request to one change.
 - Add a test that fails without your change.
 - If you claim something is faster, include how you measured it.
-- Update the README when users will notice the change.
+- Update the README or the pages in `docs` when users will notice the change.
 - Write commit messages as a short instruction, such as "Refuse requests with two Authorization headers".
 
 By contributing, you agree that your work is licensed under the [MIT License](LICENSE).
