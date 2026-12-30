@@ -18,7 +18,7 @@ RUN sh /tmp/record-startup.sh
 
 # The check and report commands: docker build --target cli
 FROM eclipse-temurin:25-jre AS cli
-LABEL org.opencontainers.image.source=https://github.com/vivenn/gatelyst org.opencontainers.image.licenses=Apache-2.0
+LABEL org.opencontainers.image.source=https://github.com/vivenn/gatelyst org.opencontainers.image.licenses="Apache-2.0 OR MIT"
 COPY --from=build /src/cli/target/gatelyst-cli.jar /app/
 RUN useradd --system --no-create-home gatelyst
 USER gatelyst
@@ -26,7 +26,7 @@ WORKDIR /work
 ENTRYPOINT ["java", "-jar", "/app/gatelyst-cli.jar"]
 
 FROM eclipse-temurin:25-jre
-LABEL org.opencontainers.image.source=https://github.com/vivenn/gatelyst org.opencontainers.image.licenses=Apache-2.0
+LABEL org.opencontainers.image.source=https://github.com/vivenn/gatelyst org.opencontainers.image.licenses="Apache-2.0 OR MIT"
 WORKDIR /app
 COPY --from=record /app ./
 RUN useradd --system --no-create-home gatelyst

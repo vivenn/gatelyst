@@ -328,4 +328,4 @@ described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[Apache License 2.0](LICENSE)
+Use Gatelyst under the [Apache License 2.0](LICENSE) or the [MIT License](LICENSE-MIT), whichever you prefer.
