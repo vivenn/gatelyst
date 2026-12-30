@@ -1,15 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Gatelyst">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2563eb"/>
-      <stop offset="1" stop-color="#0d9488"/>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c1c20"/>
+      <stop offset="1" stop-color="#050506"/>
     </linearGradient>
   </defs>
-  <rect width="96" height="96" rx="22" fill="url(#g)"/>
-  <path d="M18 78V46a30 30 0 0 1 60 0v32" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
-  <g fill="#fff">
-    <rect x="31" y="62" width="8" height="19" rx="3"/>
-    <rect x="44" y="51" width="8" height="30" rx="3"/>
-    <rect x="57" y="40" width="8" height="41" rx="3"/>
+  <rect x=".75" y=".75" width="94.5" height="94.5" rx="21.5" fill="url(#tile)" stroke="#3f3f46" stroke-width="1.5"/>
+  <g fill="#fafafa">
+    <rect x="24" y="20" width="8" height="19" rx="3"/>
+    <rect x="24" y="57" width="8" height="19" rx="3"/>
+    <rect x="64" y="20" width="8" height="19" rx="3"/>
+    <rect x="64" y="57" width="8" height="19" rx="3"/>
   </g>
+  <path d="M12 48h26l6-15 9 30 6-15h25" fill="none" stroke="#34d399" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" width="96" alt="Gatelyst logo: a gate whose bars form a chart">
+<img src="docs/images/logo.svg" width="96" alt="Gatelyst logo: a heartbeat line passing between two gate posts">
 
 # Gatelyst
 
